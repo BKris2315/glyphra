@@ -8,3 +8,11 @@ playwright-report/
 /src-tauri/icons/ios/
 /src-tauri/icons/*.icns
 /src-tauri/icons/*Logo.png
+
+# Local references, test notes and credentials
+/tmp/
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
