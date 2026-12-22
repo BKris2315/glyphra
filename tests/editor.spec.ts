@@ -106,3 +106,24 @@ test('tab navigation restores edits and cancellation keeps a dirty tab', async (
   await page.keyboard.press('Control+z')
   await expect(page.locator('.cm-content')).toHaveText('')
 })
+test('focus restores minimalist layout and task updates are undoable', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New document' }).click()
+  await page.keyboard.insertText('- [ ] write\n\nnext')
+  const task = page.getByRole('checkbox', { name: 'Toggle task' })
+  await task.check()
+  await page.keyboard.press('F8')
+  await page.keyboard.press('F9')
+  await expect(page.locator('nav,aside,footer')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(
+    page.getByRole('button', { name: 'Workspace', exact: true }),
+  ).toBeVisible()
+  await expect(page.locator('footer')).toBeVisible()
+  await page.getByRole('button', { name: 'Source', exact: true }).click()
+  await expect(page.locator('.cm-content')).toContainText('[x]')
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.cm-content')).toContainText('[ ]')
+})

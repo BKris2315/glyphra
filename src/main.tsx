@@ -11,24 +11,26 @@ import {
   Save,
   SaveAll,
   PanelLeft,
+  PanelRight,
   Maximize2,
-  Minimize2,
   Search,
   Settings2,
-  Bold,
-  Italic,
-  Strikethrough,
-  Heading2,
-  Link2,
-  List,
   Code,
   Columns2,
   PenLine,
   X,
   ChevronRight,
-  Quote,
-  FilePlus2,
+  LayoutPanelLeft,
+  BookOpen,
+  Clock3,
+  History,
+  Hash,
+  Files,
+  CalendarDays,
+  LayoutTemplate,
 } from 'lucide-react'
+import { Tool, Toolbar, Group, wrap } from './controls'
+import { usePreference } from './preferences'
 import { changeMode, createState } from './editor'
 import { outline, render } from './preview'
 import { plain } from './document'
@@ -67,49 +69,35 @@ function tab(
     ...extra,
     state: createState(text),
     format: extra.format ?? plain,
+    opened: new Date(),
+    versions: [] as { label: string; time: Date; text: string }[],
     saved: text,
     scroll: 0,
   }
 }
 type Tab = ReturnType<typeof tab>
 const modes = ['Live', 'Source', 'Split'] as const
-function Tool({
-  label,
-  action,
-  children,
-  active,
-}: {
-  label: string
-  action: () => void
-  children: React.ReactNode
-  active?: boolean
-}) {
-  return (
-    <button
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={action}
-    >
-      {children}
-    </button>
-  )
-}
-
 function App() {
   const [tabs, setTabs] = useState(() => [tab('Welcome.md', welcome)])
   const [doc, select] = useState(tabs[0])
   const [mode, setMode] = useState<(typeof modes)[number]>('Live')
-  const [minimal, setMinimal] = useState(false)
+  const [minimal, setMinimal] = usePreference<boolean>('minimal', false)
+  const [focus, setFocus] = useState(false)
+  const [toolbar, setToolbar] = usePreference<boolean>('toolbar', true)
+  const [status, setStatus] = usePreference<boolean>('status', true)
+  const [right, setRight] = useState(() => innerWidth >= 1024)
+  const [label, setLabel] = useState('')
+  const [templates, setTemplates] = useState(false)
+  const [tag, filterTag] = useState('')
+  const [query, filter] = useState('')
   const [side, setSide] = useState(() => innerWidth > 760)
   const [settings, showSettings] = useState(false)
-  const [theme, setTheme] = useState('system')
-  const [font, setFont] = useState('Georgia, serif')
-  const [size, setSize] = useState(18)
-  const [width, setWidth] = useState(720)
+  const [theme, setTheme] = usePreference<string>('theme', 'system')
+  const [font, setFont] = usePreference<string>('font', 'Georgia, serif')
+  const [size, setSize] = usePreference<number>('size', 18)
+  const [width, setWidth] = usePreference<number>('width', 720)
   const [message, notify] = useState('')
-  const [, refresh] = useState(0)
+  const [revision, refresh] = useState(0)
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const latestTabs = useRef(tabs)
@@ -156,6 +144,30 @@ function App() {
     v.dispatch({ effects: changeMode(mode === 'Live') })
     v.focus()
   }, [doc, mode])
+  const words = doc.text.match(/\S+/g)?.length ?? 0
+  const dirty = doc.saved !== doc.text
+  const tags = useMemo(() => {
+    const index = new Map<string, Tab[]>()
+    for (const t of tabs) {
+      const unique = new Set(
+        Array.from(
+          t.text.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu),
+          (m) => m[1],
+        ),
+      )
+      for (const key of unique) index.set(key, [...(index.get(key) ?? []), t])
+    }
+    return index
+  }, [tabs, revision])
+  function version(t: Tab, title: string, text = t.text) {
+    t.versions.unshift({ label: title, time: new Date(), text })
+    refresh((n) => n + 1)
+  }
+  function toggleFocus() {
+    showSettings(false)
+    setFocus((x) => !x)
+    view.current?.focus()
+  }
   function add(next: Tab) {
     setTabs((old) => [...old, next])
     select(next)
@@ -190,6 +202,7 @@ function App() {
     try {
       const result = await files.save(doc, snapshot, as)
       if (result) {
+        if (doc.saved !== snapshot) version(doc, 'Before save', doc.saved)
         Object.assign(doc, result, { saved: snapshot })
         refresh((n) => n + 1)
         notify('Saved ' + result.name)
@@ -200,38 +213,37 @@ function App() {
       saving.current = false
     }
   }
-  function format(left: string, right = '', placeholder = 'text') {
-    const v = view.current!
-    const { from, to } = v.state.selection.main
-    const text = v.state.sliceDoc(from, to) || placeholder
-    v.dispatch({
-      changes: { from, to, insert: left + text + right },
-      selection: {
-        anchor: from + left.length,
-        head: from + left.length + text.length,
-      },
-      userEvent: 'input',
-    })
-    v.focus()
-  }
   useLayoutEffect(() => {
     function keys(e: KeyboardEvent) {
+      if (e.isComposing || e.defaultPrevented) return
+      if (e.key === 'F9') {
+        e.preventDefault()
+        toggleFocus()
+        return
+      }
       if (e.key === 'Escape') {
-        showSettings(false)
-        setMinimal(false)
+        if (focus) setFocus(false)
+        else if (settings) showSettings(false)
+        else if (innerWidth <= 900) {
+          setSide(false)
+          setRight(false)
+        }
+        view.current?.focus()
         return
       }
       if (e.key === 'F8') {
         e.preventDefault()
-        setMinimal((x) => !x)
+        setMinimal(!minimal)
         return
       }
       if (!(e.ctrlKey || e.metaKey)) return
+      if (e.altKey || (e.shiftKey && e.key.toLowerCase() !== 's')) return
+      if ((e.target as HTMLElement).matches('input,select,textarea')) return
       const actions: Record<string, () => void> = {
         s: () => save(e.shiftKey),
         o: open,
-        b: () => format('**', '**'),
-        i: () => format('*', '*'),
+        b: () => wrap(view.current!, '**', '**'),
+        i: () => wrap(view.current!, '*', '*'),
         f: () => openSearchPanel(view.current!),
       }
       const action = actions[e.key.toLowerCase()]
@@ -255,7 +267,9 @@ function App() {
   })
   return (
     <main
-      className={minimal ? 'minimal' : ''}
+      className={
+        (minimal ? 'minimal' : 'workspace') + (focus ? ' focused' : '')
+      }
       data-theme={theme}
       style={
         {
@@ -265,162 +279,262 @@ function App() {
         } as React.CSSProperties
       }
     >
-      {!minimal && side && (
-        <aside>
+      {!minimal && !focus && side && (
+        <aside className="library">
           <header>
-            <Feather size={24} />
+            <Feather />
             Glyphra
+            <div className="space" />
             <Tool label="Hide sidebar" action={() => setSide(false)}>
               <PanelLeft />
             </Tool>
           </header>
-          <div className="actions">
-            <button onClick={() => add(blank())}>
-              <FilePlus2 />
-              New
-            </button>
-            <button onClick={open}>
-              <FolderOpen />
-              Open
-            </button>
+          <div className="library-switch">
+            <Tool
+              label="Notes"
+              active={!templates}
+              action={() => setTemplates(false)}
+            >
+              <Files />
+              Notes
+            </Tool>
+            <Tool
+              label="Daily note"
+              action={() => {
+                const date = new Date().toLocaleDateString('sv-SE')
+                const existing = tabs.find((t) => t.name === date + '.md')
+                if (existing) select(existing)
+                else
+                  add({ ...tab(date + '.md', '# ' + date + '\n\n'), saved: '' })
+              }}
+            >
+              <CalendarDays />
+              Daily
+            </Tool>
+            <Tool
+              label="Templates"
+              active={templates}
+              action={() => setTemplates(true)}
+            >
+              <LayoutTemplate />
+              Templates
+            </Tool>
           </div>
-          <h3>Open files</h3>
-          {tabs.map((t, i) => (
-            <button
-              className="file"
-              key={i}
-              aria-pressed={doc === t}
-              onClick={() => {
-                select(t)
-                if (innerWidth <= 760) setSide(false)
-              }}
-            >
-              <FileText />
-              <span>{t.name}</span>
-              {t.text !== t.saved && '•'}
-            </button>
-          ))}
-          <h3>Outline</h3>
-          {headings.map((h) => (
-            <button
-              className="outline"
-              key={h.line}
-              style={{ paddingLeft: 8 + 12 * (h.level - 1) }}
-              onClick={() => {
-                const v = view.current!
-                v.dispatch({
-                  selection: { anchor: v.state.doc.line(h.line).from },
-                  scrollIntoView: true,
-                })
-                v.focus()
-                if (innerWidth <= 760) setSide(false)
-              }}
-            >
-              {h.title || 'Untitled heading'}
-            </button>
-          ))}
+          {templates ? (
+            <Group title="Templates">
+              {Object.entries({
+                'Meeting notes':
+                  '## Attendees\n\n- \n\n## Decisions\n\n## Actions\n\n- [ ] ',
+                'Project plan':
+                  '## Goal\n\n## Milestones\n\n- [ ] First draft\n- [ ] Review',
+                Journal: '## Today\n\n## Reflections\n\n## Tomorrow',
+              }).map(([name, body]) => (
+                <button
+                  className="file"
+                  key={name}
+                  onClick={() => {
+                    add({
+                      ...tab(name + '.md', '# ' + name + '\n\n' + body + '\n'),
+                      saved: '',
+                    })
+                    setTemplates(false)
+                  }}
+                >
+                  <LayoutTemplate />
+                  {name}
+                </button>
+              ))}
+            </Group>
+          ) : (
+            <>
+              <div className="filter">
+                <Search />
+                <input
+                  placeholder="Filter open notes"
+                  aria-label="Filter open notes"
+                  value={query}
+                  onChange={(e) => filter(e.target.value)}
+                />
+              </div>
+              <Group title="Open notes" count={tabs.length}>
+                {tabs
+                  .filter(
+                    (t) =>
+                      t.name.toLowerCase().includes(query.toLowerCase()) &&
+                      (!tag || tags.get(tag)?.includes(t)),
+                  )
+                  .map((t) => (
+                    <button
+                      className="file"
+                      key={tabs.indexOf(t)}
+                      aria-pressed={doc === t}
+                      onClick={() => {
+                        select(t)
+                        if (innerWidth <= 900) setSide(false)
+                      }}
+                    >
+                      <FileText />
+                      <span>{t.name}</span>
+                      {t.saved !== t.text && '•'}
+                    </button>
+                  ))}
+              </Group>
+              <div className="space" />
+              <Group title="Tags" count={tags.size}>
+                {tag && (
+                  <button onClick={() => filterTag('')}>
+                    <X />
+                    Clear filter
+                  </button>
+                )}
+                {!tags.size && <p>Add #tags to your notes.</p>}
+                {Array.from(tags, ([key, notes]) => (
+                  <button
+                    key={key}
+                    className="file"
+                    aria-pressed={tag === key}
+                    onClick={() => filterTag(tag === key ? '' : key)}
+                  >
+                    <Hash />
+                    <span>{key}</span>
+                    <small>{notes.length}</small>
+                  </button>
+                ))}
+              </Group>
+            </>
+          )}
         </aside>
       )}
       <section>
-        {!minimal && (
-          <nav>
-            {!side && (
-              <Tool label="Show sidebar" action={() => setSide(true)}>
-                <PanelLeft />
-              </Tool>
-            )}
-            <div className="tabs">
-              {tabs.map((t, i) => (
-                <div className={t === doc ? 'chosen' : ''} key={i}>
-                  <button onClick={() => select(t)}>
-                    <FileText />
-                    {t.name}
-                    {t.saved !== t.text && ' •'}
-                  </button>
-                  <Tool label={'Close ' + t.name} action={() => close(t)}>
-                    <X />
-                  </Tool>
+        {!focus && (
+          <>
+            <nav>
+              {!minimal && !side && (
+                <Tool
+                  label="Show sidebar"
+                  action={() => {
+                    setSide(true)
+                    if (innerWidth <= 900) setRight(false)
+                  }}
+                >
+                  <PanelLeft />
+                </Tool>
+              )}
+              {minimal ? (
+                <div className="title">
+                  <Feather />
+                  <span>{doc.name}</span>
+                  {dirty ? ' •' : ''}
+                  <small> — Glyphra</small>
                 </div>
-              ))}
-            </div>
-            <Tool label="New document" action={() => add(blank())}>
-              <Plus />
-            </Tool>
-            <div className="space" />
-            <Tool label="Open file" action={open}>
-              <FolderOpen />
-            </Tool>
-            <Tool label="Save As" action={() => save(true)}>
-              <SaveAll />
-            </Tool>
-            <button className="save" onClick={() => save()}>
-              <Save />
-              Save
-            </button>
-          </nav>
-        )}
-        <div className="bar">
-          <div className="modes">
-            {modes.map((m, i) => (
+              ) : (
+                <div className="tabs">
+                  {tabs.map((t, i) => (
+                    <div className={t === doc ? 'chosen' : ''} key={i}>
+                      <button onClick={() => select(t)} title={t.name}>
+                        <FileText />
+                        <span>{t.name}</span>
+                        {t.saved !== t.text && ' •'}
+                      </button>
+                      <Tool label={'Close ' + t.name} action={() => close(t)}>
+                        <X />
+                      </Tool>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <Tool label="New document" action={() => add(blank())}>
+                <Plus />
+              </Tool>
+              <div className="space" />
+              <Tool label="Open file" action={open}>
+                <FolderOpen />
+              </Tool>
+              <Tool label="Save As" action={() => save(true)}>
+                <SaveAll />
+              </Tool>
+              <Tool label="Save" action={() => save()}>
+                <Save />
+              </Tool>
+              <i />
               <Tool
-                key={m}
-                label={m}
-                active={mode === m}
-                action={() => setMode(m)}
+                label={minimal ? 'Workspace' : 'Minimalist'}
+                action={() => setMinimal(!minimal)}
               >
-                {[<PenLine />, <Code />, <Columns2 />][i]}
-                {m}
+                {minimal ? <LayoutPanelLeft /> : <BookOpen />}
               </Tool>
-            ))}
-          </div>
-          {!minimal && (
-            <div className="format">
-              <Tool label="Heading" action={() => format('## ', '', 'Heading')}>
-                <Heading2 />
+              {!minimal && (
+                <Tool
+                  label="Document details"
+                  active={right}
+                  action={() => {
+                    setRight(!right)
+                    if (innerWidth <= 900) setSide(false)
+                  }}
+                >
+                  <PanelRight />
+                </Tool>
+              )}
+            </nav>
+            <div className="bar">
+              {toolbar && <Toolbar editor={() => view.current!} />}
+              <div className="space" />
+              <div className="modes">
+                {modes.map((m, i) => (
+                  <Tool
+                    key={m}
+                    label={m}
+                    active={mode === m}
+                    action={() => setMode(m)}
+                  >
+                    {[<PenLine />, <Code />, <Columns2 />][i]}
+                  </Tool>
+                ))}
+              </div>
+              <i />
+              <Tool
+                label="Find and replace"
+                action={() => openSearchPanel(view.current!)}
+              >
+                <Search />
               </Tool>
-              <Tool label="Bold" action={() => format('**', '**')}>
-                <Bold />
+              <Tool
+                label="Appearance"
+                active={settings}
+                action={() => showSettings(!settings)}
+              >
+                <Settings2 />
               </Tool>
-              <Tool label="Italic" action={() => format('*', '*')}>
-                <Italic />
-              </Tool>
-              <Tool label="Strikethrough" action={() => format('~~', '~~')}>
-                <Strikethrough />
-              </Tool>
-              <Tool label="Link" action={() => format('[', '](url)')}>
-                <Link2 />
-              </Tool>
-              <Tool label="List" action={() => format('- ')}>
-                <List />
-              </Tool>
-              <Tool label="Quote" action={() => format('> ')}>
-                <Quote />
+              <Tool label="Focus mode (F9)" action={toggleFocus}>
+                <Maximize2 />
               </Tool>
             </div>
-          )}
-          <div className="space" />
-          <Tool
-            label="Find and replace"
-            action={() => openSearchPanel(view.current!)}
+            {!minimal && (
+              <div className="crumb">
+                Open notes <ChevronRight />
+                {doc.name}
+              </div>
+            )}
+          </>
+        )}
+        {focus && (
+          <button
+            className="leave"
+            onClick={toggleFocus}
+            aria-label="Exit focus mode"
           >
-            <Search />
-          </Tool>
-          <Tool
-            label="Appearance"
-            active={settings}
-            action={() => showSettings(!settings)}
-          >
-            <Settings2 />
-          </Tool>
-          <Tool
-            label={minimal ? 'Workspace' : 'Minimalist'}
-            action={() => setMinimal(!minimal)}
-          >
-            {minimal ? <Minimize2 /> : <Maximize2 />}
-          </Tool>
-        </div>
-        {settings && (
+            Exit focus · Esc
+          </button>
+        )}
+        {!focus && settings && (
           <div className="settings">
+            <div className="row">
+              <strong>Appearance</strong>
+              <div className="space" />
+              <Tool label="Close settings" action={() => showSettings(false)}>
+                <X />
+              </Tool>
+            </div>
             <label>
               Theme
               <select value={theme} onChange={(e) => setTheme(e.target.value)}>
@@ -457,6 +571,22 @@ function App() {
                 onChange={(e) => setWidth(+e.target.value)}
               />
             </label>
+            <label>
+              Formatting toolbar
+              <input
+                type="checkbox"
+                checked={toolbar}
+                onChange={() => setToolbar(!toolbar)}
+              />
+            </label>
+            <label>
+              Status bar
+              <input
+                type="checkbox"
+                checked={status}
+                onChange={() => setStatus(!status)}
+              />
+            </label>
           </div>
         )}
         <div className={'pages ' + mode}>
@@ -473,18 +603,111 @@ function App() {
             </Tool>
           </div>
         )}
-        {!minimal && (
+        {!focus && status && (
           <footer>
-            <FileText />
-            {doc.name}
-            <ChevronRight />
-            {doc.saved !== doc.text ? 'Unsaved changes' : 'Markdown'}
+            <b className={dirty ? 'dirty' : ''} />
+            {dirty ? 'Unsaved changes' : doc.bytes ? 'Saved' : 'In memory'}
+            <i />
+            {words.toLocaleString()} words{' '}
+            <span>{doc.text.length.toLocaleString()} characters</span>
+            <span>{Math.max(1, Math.ceil(words / 220))} min read</span>
             <div className="space" />
-            {doc.text.match(/\S+/g)?.length ?? 0} words <span>UTF-8</span>
+            <span>UTF-8</span>
             {doc.format.newline === '\n' ? 'LF' : 'CRLF'}
           </footer>
         )}
       </section>
+      {!focus && !minimal && right && (
+        <aside className="inspector">
+          <div className="row inspector-head">
+            Document
+            <div className="space" />
+            <Tool label="Hide details" action={() => setRight(false)}>
+              <X />
+            </Tool>
+          </div>
+          <Group title="Properties">
+            <dl>
+              <dt>Opened</dt>
+              <dd>
+                {doc.opened.toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </dd>
+              <dt>Format</dt>
+              <dd>Markdown</dd>
+              <dt>Encoding</dt>
+              <dd>UTF-8{doc.format.bom ? ' BOM' : ''}</dd>
+              <dt>Lines</dt>
+              <dd>{doc.state.doc.lines}</dd>
+            </dl>
+          </Group>
+          <Group title="Outline" count={headings.length}>
+            {!headings.length && <p>No headings yet.</p>}
+            {headings.map((h) => (
+              <button
+                className="outline"
+                key={h.line}
+                style={{ paddingLeft: 8 + 12 * (h.level - 1) }}
+                onClick={() => {
+                  const v = view.current!
+                  v.dispatch({
+                    selection: { anchor: v.state.doc.line(h.line).from },
+                    scrollIntoView: true,
+                  })
+                  v.focus()
+                  if (innerWidth <= 900) setRight(false)
+                }}
+              >
+                {h.title || 'Untitled heading'}
+              </button>
+            ))}
+          </Group>
+          <div className="space" />
+          <Group title="History" count={doc.versions.length}>
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault()
+                version(doc, label.trim() || 'Snapshot')
+                setLabel('')
+              }}
+            >
+              <input
+                aria-label="Version label"
+                placeholder="Label (optional)"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+              />
+              <button title="Save version" aria-label="Save version">
+                <History />
+                Save
+              </button>
+            </form>
+            <p>Kept until this tab closes.</p>
+            {doc.versions.map((item, i) => (
+              <button
+                key={i}
+                className="file"
+                title="Open as a new draft"
+                onClick={() =>
+                  add({ ...tab('Copy of ' + doc.name, item.text), saved: '' })
+                }
+              >
+                <Clock3 />
+                <span>{item.label}</span>
+                <small>
+                  {item.time.toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </small>
+              </button>
+            ))}
+          </Group>
+        </aside>
+      )}
     </main>
   )
 }
