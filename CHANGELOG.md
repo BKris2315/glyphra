@@ -1,5 +1,9 @@
 # Glyphra changes
 
+## Unreleased
+
+- Added user, build and contribution guides, a Markdown example, project screenshots, fair-use guidance and direct dependency license notices.
+
 ## 0.3.0
 
 - Added six palettes, theme and editor preferences, keyboard remapping, searchable emoji and configurable autosave with external-change checks.
