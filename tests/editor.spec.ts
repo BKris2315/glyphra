@@ -36,3 +36,73 @@ test('mobile layout keeps editor and mode controls accessible', async ({
   await expect(page.locator('article h1')).toHaveText('Welcome to Glyphra')
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360)
 })
+
+test('open, preserve encoding, refuse stale overwrite and recover via Save As', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as any
+    w.disk = '\ufeff# Title\r\n\r\n:::unknown  \r\n'
+    w.writes = 0
+    const handle = (key: string) => ({
+      getFile: async () => new File([w[key]], key + '.md'),
+      createWritable: async () => ({
+        async write(data: Uint8Array) {
+          if (w.fail) throw Error('Storage full')
+          w[key] = new TextDecoder('utf-8', { ignoreBOM: true }).decode(data)
+          w.writes++
+        },
+        async close() {},
+        async abort() {},
+      }),
+    })
+    w.showOpenFilePicker = async () => [handle('disk')]
+    w.showSaveFilePicker = async () => handle('copy')
+  })
+  await page.goto('/')
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  await button('Open file').click()
+  await expect(page.locator('footer')).toContainText('CRLF')
+  await page.keyboard.press('End')
+  await page.keyboard.type('!')
+  await button('Save').click()
+  await expect(page.getByRole('status')).toContainText('Saved disk.md')
+  expect(await page.evaluate(() => (window as any).disk)).toBe(
+    '\ufeff# Title!\r\n\r\n:::unknown  \r\n',
+  )
+  await page.locator('.cm-content').focus()
+  await page.keyboard.type('?')
+  await page.evaluate(() => {
+    ;(window as any).fail = true
+  })
+  await button('Save').click()
+  await expect(page.getByRole('status')).toContainText('Storage full')
+  await expect(page.locator('footer')).toContainText('Unsaved changes')
+  await page.evaluate(() => {
+    Object.assign(window, { fail: false, disk: 'external edits' })
+  })
+  await button('Save').click()
+  await expect(page.getByRole('status')).toContainText('changed on disk')
+  expect(await page.evaluate(() => (window as any).writes)).toBe(1)
+  await button('Save As').click()
+  await expect(page.getByRole('status')).toContainText('Saved copy.md')
+  expect(await page.evaluate(() => (window as any).copy)).toContain('Title!?')
+  expect(await page.evaluate(() => (window as any).disk)).toBe('external edits')
+})
+test('tab navigation restores edits and cancellation keeps a dirty tab', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  await button('New document').click()
+  await page.keyboard.type('draft')
+  await page.locator('.tabs').getByText('Welcome.md').click()
+  await page.locator('.tabs').getByText('Untitled-1.md').click()
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await button('Close Untitled-1.md').click()
+  await expect(page.locator('.cm-content')).toHaveText('draft')
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.cm-content')).toHaveText('')
+})

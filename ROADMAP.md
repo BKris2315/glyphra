@@ -12,3 +12,7 @@ The first usable increment covers the editor, both layouts and basic local files
 8. Android — test SAF grants, process death, virtual keyboard, composition, touch and signed packages on devices.
 9. Export — compare Markdown, HTML, print, PDF and clipboard fixtures. Verify escaping and local assets.
 10. Release — run CI across targets, benchmark startup, memory and large documents, audit dependencies and notices, verify reproducible builds and publish checksums.
+
+## Current checkpoint
+
+The browser MVP covers steps 1–3 and part of steps 4 and 6. Next, exercise the browser adapter with actual pickers, implement recovery drafts with explicit restoration, and test conflict handling across restarts. Then add folder workspaces and recent documents. Native packaging, advanced syntax, exports and release validation remain open.
