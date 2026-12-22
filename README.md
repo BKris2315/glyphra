@@ -4,10 +4,10 @@ An offline-first Markdown editor licensed under GPL-3.0-only. No account, teleme
 
 ## Install on Ubuntu or Debian (x86-64)
 
-The local build is in `releases/Glyphra_0.2.0_amd64.deb`. Generated installers are excluded from Git. From the project root run
+The local build is in `releases/Glyphra_0.3.0_amd64.deb`. Generated installers are excluded from Git. From the project root run
 
 ```sh
-sudo apt install ./releases/Glyphra_0.2.0_amd64.deb
+sudo apt install ./releases/Glyphra_0.3.0_amd64.deb
 ```
 
 Open **Glyphra** from Applications or run `glyphra`. The package manager may need network access for GTK 3 and WebKitGTK 4.1 during installation. Editing is offline. This is an unsigned development build.
@@ -55,6 +55,11 @@ History saves named snapshots and the previous text on successful saves. Click a
 | F8 | Switch between Workspace and Minimalist |
 | F9 | Toggle focus |
 | Escape | Exit focus |
+| Ctrl/Cmd + , | Preferences |
+| Ctrl/Cmd + Shift + E | Search and insert emoji |
+| Ctrl/Cmd + Shift + X | Export a copy |
+| Ctrl/Cmd + P | Print |
+| Ctrl/Cmd + N | New document |
 | Ctrl/Cmd + O | Open Markdown |
 | Ctrl/Cmd + S | Save |
 | Ctrl/Cmd + Shift + S | Save As |
@@ -62,12 +67,37 @@ History saves named snapshots and the previous text on successful saves. Click a
 | Ctrl/Cmd + B or I | Wrap selection in bold or italic |
 | Ctrl/Cmd + Z | Undo |
 
+### Preferences
+
+Use the sliders icon or Ctrl + comma. Appearance offers Grove, Ocean, Iris, Sepia, Slate and Rose palettes, each with light, dark and system modes. Adjust the typeface, size, line height, page width, toolbar and status bar. Editor controls include spell check through the system webview, wrapping, line numbers and tab width. In Shortcuts, click a binding and press the replacement combination. Backspace clears a mapping. Reset shortcuts restores the defaults. The OS may intercept some combinations.
+
+The smile button opens a searchable offline emoji picker. The selection becomes a Unicode character or sequence in the source and supports undo. Available glyphs depend on the installed fonts.
+
+Autosave defaults to Off. Under Preferences → Editor, choose an idle delay of 2, 5, 15, 30 or 60 seconds. It runs independently for edited tabs with reusable file handles, including inactive tabs. It never prompts for a destination or starts a download. An external change or failed automatic write pauses that tab until a successful manual save. Use Save As to preserve a conflicting copy. Android currently creates copies, so automatic overwrite is unavailable there.
+
+### Export and print
+
+Choose the download icon or Ctrl + Shift + X. Export reads the current draft including unsaved edits. It leaves the tab, undo history, source path and saved state intact.
+
+| Format | Output |
+| --- | --- |
+| Markdown (.md, .markdown) | Exact current source with original UTF-8 BOM and line endings |
+| HTML (.html) | Offline styled HTML with inert links and escaped inline HTML |
+| TeX (.tex) | LaTeX source for XeLaTeX or LuaLaTeX with fontspec, tabularx and ulem |
+| Word (.docx) | Editable Open XML with text styles, headings and tables |
+| Plain text (.txt) | UTF-8 text with tab-separated table cells |
+| PDF (.pdf), Word 97–2003 (.doc) | Desktop conversion of a generated DOCX using a local LibreOffice installation |
+
+Direct PDF and DOC export appear disabled if Glyphra cannot locate LibreOffice. The desktop app checks standard system locations such as /usr/bin/soffice on Linux. Each conversion uses a separate temporary directory and user profile. System Print can also offer Save as PDF when available.
+
+Formatted exports simplify some content. Images use alt text, diagram definitions and math remain text, and TeX commands from documents are escaped. Use Markdown to preserve all syntax and front matter. The emoji keyword index (emojilib) and ZIP writer (fflate) are MIT licensed.
+
 ### File safety and limits
 
 - Use UTF-8 with consistent LF or CRLF. BOM and trailing whitespace are preserved. Files with NULs, malformed UTF-8, mixed or lone CR endings are refused.
 - Where file handles are available, Save checks the last read bytes before writing. A change between that check and the write is still possible. Save As follows the picker’s overwrite confirmation. Other browsers download a copy and keep the dirty flag because completion cannot be verified.
-- Close prompts are best effort. There is no crash recovery or autosave yet. Save frequently. Remote links and images are inert. Embedded HTML is escaped. Diagram rendering runs in sandboxed frames with local scripts and no network access. Preview renders up to eight Mermaid blocks of up to 12,000 characters, leaving configuration directives and larger diagrams as source.
-- Verified the extracted Linux package under virtual X11 on Ubuntu 22.04 with temporary WebKitGTK libraries. Tested opening through the GTK dialog, editing and saving exact bytes. System installation and removal remain untested. Chrome regression tests use simulated handles. The embedded JS bundle triggers a Vite size warning at about 382 kB gzipped.
+- Close prompts are best effort. Crash recovery is still pending. Manually save new drafts and check the status bar before closing. Remote links and images are inert. Embedded HTML is escaped. Diagram rendering runs in sandboxed frames with local scripts and no network access. Preview renders up to eight Mermaid blocks of up to 12,000 characters, leaving configuration directives and larger diagrams as source.
+- Verified the extracted Linux package under virtual X11 on Ubuntu 22.04 with temporary WebKitGTK libraries. Tested opening through the GTK dialog, editing and saving exact bytes. System installation and removal remain untested. Chrome regression tests use simulated handles. The embedded JS bundle triggers a Vite size warning at about 394 kB gzipped.
 - KaTeX, Mermaid and markdown-it-footnote are MIT, highlight.js is BSD-3-Clause and yaml is ISC. The khroma package declares MIT in its README. The lockfile also includes BSD-2-Clause, BSD-3-Clause and Python-2.0 metadata. This inventory is not a full distribution notice audit.
 
 ## Checks

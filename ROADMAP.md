@@ -15,4 +15,4 @@ The first usable increment covers the editor, both layouts and basic local files
 
 ## Current checkpoint
 
-Version 0.2 adds the desktop folder tree, tags, session history, templates, focus mode and extended Markdown preview. Linux builds are available. Next validate real Windows and Android devices, add persisted Android grants, and implement local recovery drafts and configurable autosave. Recent files, persistent version history, custom CSS, export, performance and release validation remain open.
+Version 0.3 adds appearance and editor preferences, shortcut mapping, emoji search, configurable autosave and export. The Linux app supports local LibreOffice conversion for legacy Word and PDF. Next validate Windows and Android builds, persistent Android grants, recovery drafts, print dialogs and export fidelity for images, math and diagrams. Recent files, persistent version history, custom CSS, performance and release validation remain open.
