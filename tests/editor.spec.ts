@@ -127,3 +127,19 @@ test('focus restores minimalist layout and task updates are undoable', async ({
   await page.keyboard.press('Control+z')
   await expect(page.locator('.cm-content')).toContainText('[ ]')
 })
+test('folder navigation and relative links preserve open edits', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const pick = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await (await pick).setFiles('tests/fixtures/library')
+  await page.getByText('first.md', { exact: true }).click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.insertText(' local edit')
+  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await page.locator('article').getByText('Second').click()
+  await expect(page.locator('.cm-content')).toContainText('Destination')
+  await page.locator('article').getByText('Back').click()
+  await expect(page.locator('.cm-content')).toContainText('local edit')
+})

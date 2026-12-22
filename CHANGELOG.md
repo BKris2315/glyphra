@@ -7,3 +7,4 @@
 - Added CI and simulated storage tests for failed writes, external conflicts, Save As and dirty tab protection.
 - Added standalone Tauri 2 packaging, native file dialogs and desktop writes through a temporary file with stale-content checks. Added Windows NSIS and Android ARM64 debug build recipes pending target validation.
 - Redesigned both layouts with compact toolbars, reading statistics, collapsible panels, persistent appearance preferences and F9 focus mode. Added task toggles, live list and link formatting, tags, daily notes, templates and tab-local version snapshots.
+- Added a scoped desktop folder picker, tree, note filtering, breadcrumbs and relative Markdown navigation. Hidden files and symlinks are skipped.

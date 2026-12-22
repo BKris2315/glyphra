@@ -2,9 +2,18 @@ import MarkdownIt from 'markdown-it'
 
 const parser = new MarkdownIt({ html: false })
 parser.enable('table').enable('strikethrough')
-// Keep links inert and remote images offline, including reference-style links.
-parser.renderer.rules.link_open = () => '<span class="link">'
-parser.renderer.rules.link_close = () => '</span>'
+// Only relative document links are actionable. No URL is assigned to href.
+parser.renderer.rules.link_open = (tokens, i, _, env) => {
+  const target = tokens[i].attrGet('href') ?? ''
+  env.note = /^([^:/?#]+\/)*[^:/?#]+\.(md|markdown)(#[^?]*)?$/i.test(target)
+  return env.note
+    ? '<button type="button" class="link" data-note="' +
+        parser.utils.escapeHtml(target) +
+        '">'
+    : '<span class="link">'
+}
+parser.renderer.rules.link_close = (_tokens, _i, _opts, env) =>
+  env.note ? '</button>' : '</span>'
 parser.renderer.rules.image = (tokens, i) =>
   parser.utils.escapeHtml(tokens[i].content)
 export const render = (text: string) => parser.render(text)

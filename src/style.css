@@ -641,3 +641,26 @@ article {
   height: 15px;
   vertical-align: middle;
 }
+.pick-folder {
+  margin: 8px 10px 0;
+  color: var(--accent);
+}
+.library summary {
+  cursor: pointer;
+  padding: 6px 4px;
+  overflow-wrap: anywhere;
+}
+.library details {
+  padding-left: 10px;
+}
+.library .group-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+article button.link {
+  display: inline;
+  padding: 0;
+  white-space: normal;
+  font: inherit;
+  text-decoration: underline;
+}

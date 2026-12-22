@@ -1,3 +1,13 @@
+import {
+  chooseFolder,
+  readNote,
+  resolve,
+  isNote,
+  type Location,
+  type Folder,
+  type Entry,
+} from './workspace'
+import { Tree } from './tree'
 import { confirmDiscard, guardClose, native } from './native'
 import React, { useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -69,6 +79,7 @@ function tab(
     ...extra,
     state: createState(text),
     format: extra.format ?? plain,
+    location: undefined as Location | undefined,
     opened: new Date(),
     versions: [] as { label: string; time: Date; text: string }[],
     saved: text,
@@ -78,6 +89,7 @@ function tab(
 type Tab = ReturnType<typeof tab>
 const modes = ['Live', 'Source', 'Split'] as const
 function App() {
+  const [folder, setFolder] = useState<Folder>()
   const [tabs, setTabs] = useState(() => [tab('Welcome.md', welcome)])
   const [doc, select] = useState(tabs[0])
   const [mode, setMode] = useState<(typeof modes)[number]>('Live')
@@ -171,7 +183,7 @@ function App() {
   function add(next: Tab) {
     setTabs((old) => [...old, next])
     select(next)
-    if (innerWidth <= 760) setSide(false)
+    if (innerWidth <= 900) setSide(false)
   }
   function blank() {
     return tab('Untitled-' + ++counter.current + '.md')
@@ -186,6 +198,31 @@ function App() {
   function report(e: unknown) {
     if (!(e instanceof DOMException && e.name === 'AbortError'))
       notify(String(e))
+  }
+  async function openEntry(folder: Folder, entry: Entry) {
+    try {
+      const existing = tabs.find((t) => t.location?.entry === entry)
+      if (existing) {
+        select(existing)
+        if (innerWidth <= 900) setSide(false)
+        return
+      }
+      const data = await readNote(entry)
+      add({ ...tab(data.name, data.text, data), location: { folder, entry } })
+    } catch (e) {
+      report(e)
+    }
+  }
+  async function pickFolder() {
+    try {
+      const chosen = await chooseFolder()
+      if (chosen) {
+        setFolder(chosen)
+        filter('')
+      }
+    } catch (e) {
+      report(e)
+    }
   }
   async function open() {
     try {
@@ -203,6 +240,7 @@ function App() {
       const result = await files.save(doc, snapshot, as)
       if (result) {
         if (doc.saved !== snapshot) version(doc, 'Before save', doc.saved)
+        if (as) doc.location = undefined
         Object.assign(doc, result, { saved: snapshot })
         refresh((n) => n + 1)
         notify('Saved ' + result.name)
@@ -347,15 +385,29 @@ function App() {
             </Group>
           ) : (
             <>
+              <button className="pick-folder" onClick={pickFolder}>
+                <FolderOpen />
+                Open folder
+              </button>
               <div className="filter">
                 <Search />
                 <input
-                  placeholder="Filter open notes"
-                  aria-label="Filter open notes"
+                  placeholder="Filter notes"
+                  aria-label="Filter notes"
                   value={query}
                   onChange={(e) => filter(e.target.value)}
                 />
               </div>
+              {folder && (
+                <Group title={folder.name}>
+                  <Tree
+                    folder={folder}
+                    active={doc.location?.entry}
+                    query={query}
+                    open={(entry) => openEntry(folder, entry)}
+                  />
+                </Group>
+              )}
               <Group title="Open notes" count={tabs.length}>
                 {tabs
                   .filter(
@@ -511,7 +563,13 @@ function App() {
             </div>
             {!minimal && (
               <div className="crumb">
-                Open notes <ChevronRight />
+                {doc.location
+                  ? [
+                      doc.location.folder.name,
+                      ...doc.location.entry.path.split('/').slice(0, -1),
+                    ].join('  /  ')
+                  : 'Open notes'}{' '}
+                <ChevronRight />
                 {doc.name}
               </div>
             )}
@@ -592,7 +650,22 @@ function App() {
         <div className={'pages ' + mode}>
           <div className="editor" ref={host} />
           {mode === 'Split' && (
-            <article dangerouslySetInnerHTML={{ __html: preview }} />
+            <article
+              onClick={(e) => {
+                const ref = (e.target as HTMLElement).closest<HTMLElement>(
+                  '[data-note]',
+                )?.dataset.note
+                if (!ref) return
+                const entry = doc.location && resolve(doc.location, ref)
+                if (entry && doc.location && isNote(entry.path))
+                  openEntry(doc.location.folder, entry)
+                else
+                  notify(
+                    'Open the containing folder and select a linked Markdown document.',
+                  )
+              }}
+              dangerouslySetInnerHTML={{ __html: preview }}
+            />
           )}
         </div>
         {message && (

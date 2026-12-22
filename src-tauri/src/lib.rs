@@ -1,3 +1,4 @@
+mod workspace;
 use serde::Serialize;
 use std::{io::Write, sync::Mutex};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -151,7 +152,10 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(Documents::default())
+        .manage(workspace::Folders::default())
         .invoke_handler(tauri::generate_handler![
+            workspace::pick_folder,
+            workspace::read_entry,
             open_markdown,
             save_markdown,
             discard_changes
