@@ -4,10 +4,10 @@ An offline-first Markdown editor licensed under GPL-3.0-only. No account, teleme
 
 ## Install on Ubuntu or Debian (x86-64)
 
-The local build is in `releases/Glyphra_0.1.0_amd64.deb`. Generated installers are excluded from Git. From the project root run
+The local build is in `releases/Glyphra_0.2.0_amd64.deb`. Generated installers are excluded from Git. From the project root run
 
 ```sh
-sudo apt install ./releases/Glyphra_0.1.0_amd64.deb
+sudo apt install ./releases/Glyphra_0.2.0_amd64.deb
 ```
 
 Open **Glyphra** from Applications or run `glyphra`. The package manager may need network access for GTK 3 and WebKitGTK 4.1 during installation. Editing is offline. This is an unsigned development build.
@@ -40,10 +40,21 @@ The manual Standalone installers workflow builds the three targets independently
 
 ## Editing
 
-Use F8 to toggle layouts. Live reveals formatting markers on the active line. Source shows the full text. Split adds a read-only preview. Drag the sidebar's lower right edge to resize it. Appearance controls apply to this session.
+**Workspace** has a note library on the left and document details on the right. Toggle either panel, collapse individual groups or drag a lower inner corner to resize. Use Daily for a dated draft or Templates for meeting notes, a project plan or a journal. The tag filter covers open tabs, including simple YAML tags. Add property inserts a new YAML field as an undoable edit. Edit existing fields in the source.
+
+**Minimalist** keeps the document centered and removes both panels. Appearance remembers theme, font, size, width, toolbar and status bar preferences locally. **Focus** hides the controls in either layout. Press Escape or move the pointer to the upper right to leave focus.
+
+**Live** reveals markup on selected lines. Click a rendered task checkbox to edit its Markdown. Code fences support highlighting for JavaScript, TypeScript, Python, Rust, CSS, HTML/XML, shell, JSON, SQL and YAML. **Source** shows every character. **Split** adds a rendered preview with tables, task lists, callouts, footnotes, YAML properties, dollar-delimited math and Mermaid fences.
+
+Open a folder in Workspace and select a document in its tree to enable relative Markdown links and local PNG, JPEG, GIF and WebP images in Split. The desktop index skips dotfiles, symlinks and node_modules, with a 50,000-entry scan limit. Images are limited to 8 MiB each. Reopen the folder to rescan it. The browser test harness opens folder files as copies.
+
+History saves named snapshots and the previous text on successful saves. Click a snapshot to open a separate draft. Snapshots last only until the original tab closes.
 
 | Shortcut | Action |
 | --- | --- |
+| F8 | Switch between Workspace and Minimalist |
+| F9 | Toggle focus |
+| Escape | Exit focus |
 | Ctrl/Cmd + O | Open Markdown |
 | Ctrl/Cmd + S | Save |
 | Ctrl/Cmd + Shift + S | Save As |
@@ -55,9 +66,9 @@ Use F8 to toggle layouts. Live reveals formatting markers on the active line. So
 
 - Use UTF-8 with consistent LF or CRLF. BOM and trailing whitespace are preserved. Files with NULs, malformed UTF-8, mixed or lone CR endings are refused.
 - Where file handles are available, Save checks the last read bytes before writing. A change between that check and the write is still possible. Save As follows the picker’s overwrite confirmation. Other browsers download a copy and keep the dirty flag because completion cannot be verified.
-- Close prompts are best effort. There is no crash recovery or autosave yet. Save frequently. Live view covers common inline formatting and headings. Split supports tables and strikethrough. Links are inert, images show alt text and embedded HTML is escaped.
-- Verified the extracted Linux package under virtual X11 on Ubuntu 22.04 with temporary WebKitGTK libraries. Tested opening through the GTK dialog, editing and saving exact bytes. System installation and removal remain untested. Chrome regression tests use simulated handles. The embedded JS bundle triggers a Vite size warning at about 316 kB gzipped.
-- The lockfile also includes BSD-2-Clause, BSD-3-Clause and Python-2.0 metadata. This inventory is not a full distribution notice audit.
+- Close prompts are best effort. There is no crash recovery or autosave yet. Save frequently. Remote links and images are inert. Embedded HTML is escaped. Diagram rendering runs in sandboxed frames with local scripts and no network access. Preview renders up to eight Mermaid blocks of up to 12,000 characters, leaving configuration directives and larger diagrams as source.
+- Verified the extracted Linux package under virtual X11 on Ubuntu 22.04 with temporary WebKitGTK libraries. Tested opening through the GTK dialog, editing and saving exact bytes. System installation and removal remain untested. Chrome regression tests use simulated handles. The embedded JS bundle triggers a Vite size warning at about 382 kB gzipped.
+- KaTeX, Mermaid and markdown-it-footnote are MIT, highlight.js is BSD-3-Clause and yaml is ISC. The khroma package declares MIT in its README. The lockfile also includes BSD-2-Clause, BSD-3-Clause and Python-2.0 metadata. This inventory is not a full distribution notice audit.
 
 ## Checks
 

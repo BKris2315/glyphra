@@ -15,4 +15,4 @@ The first usable increment covers the editor, both layouts and basic local files
 
 ## Current checkpoint
 
-Standalone installers are the delivery target. The editor covers steps 1–3 and portions of steps 4 and 6. Step 7 has a working Linux .deb with native file dialogs and byte-preserving saves. Verify clean installation and removal, Windows NSIS and Android ARM64 builds, persistent Android grants, and device behavior next. The web harness remains available for automated tests. Recovery drafts, folder workspaces, advanced syntax, exports and release validation remain open.
+Version 0.2 adds the desktop folder tree, tags, session history, templates, focus mode and extended Markdown preview. Linux builds are available. Next validate real Windows and Android devices, add persisted Android grants, and implement local recovery drafts and configurable autosave. Recent files, persistent version history, custom CSS, export, performance and release validation remain open.
