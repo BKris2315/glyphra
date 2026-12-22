@@ -1,3 +1,4 @@
+import { ranges } from './highlight.ts'
 import { EditorState, Compartment } from '@codemirror/state'
 import {
   EditorView,
@@ -94,6 +95,23 @@ function decorate(view: EditorView) {
             marks.push(
               Decoration.line({ class: cls }).range(state.doc.line(i).from),
             )
+          }
+        }
+        if (node.name === 'CodeText' && node.to - node.from <= 50000) {
+          const language = node.node.parent?.getChild('CodeInfo')
+          if (language) {
+            const code = state.sliceDoc(node.from, node.to)
+            for (const r of ranges(
+              code,
+              state.sliceDoc(language.from, language.to).split(/\s/)[0],
+            )) {
+              marks.push(
+                Decoration.mark({ class: r.style }).range(
+                  node.from + r.from,
+                  node.from + r.to,
+                ),
+              )
+            }
           }
         }
         if (active || node.to > line.to) return

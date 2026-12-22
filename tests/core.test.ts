@@ -49,3 +49,19 @@ test('outline skips fenced headings', () => {
     { level: 2, line: 4, title: 'Visible' },
   ])
 })
+test('advanced syntax keeps line offsets and escapes untrusted metadata, code and diagrams', () => {
+  const source =
+    '---\ntags: [paper, notes]\ntitle: "<script>"\n---\n# Main\n\n- [x] done\n\n> [!TIP]\n> Example\n\nA footnote[^1].\n\n[^1]: Hello\n\n```js\nconst x = "<img onerror=alert()>";\n```\n\n```mermaid\n</pre><script>1</script>\n```'
+  assert.deepEqual(outline(source), [{ level: 1, line: 5, title: 'Main' }])
+  const html = render(source)
+  assert.doesNotMatch(html, /<script|<img/)
+  for (const part of [
+    'paper, notes',
+    'hljs-keyword',
+    'callout tip',
+    'footnote-ref',
+    'disabled checked',
+    'class="diagram"',
+  ])
+    assert.ok(html.includes(part), part)
+})

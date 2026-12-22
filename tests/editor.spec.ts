@@ -143,3 +143,21 @@ test('folder navigation and relative links preserve open edits', async ({
   await page.locator('article').getByText('Back').click()
   await expect(page.locator('.cm-content')).toContainText('local edit')
 })
+test('offline math, live code and isolated diagrams', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (req) => {
+    if (req.url().startsWith('https://')) requests.push(req.url())
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New document' }).click()
+  await page.keyboard.insertText(
+    '---\ntags: [math]\n---\n$E=mc^2$\n\n```js\nconst x=1\n```\n\n![remote](https://example.org/a.png)\n\n```mermaid\ngraph LR\n A --> B\n```\n',
+  )
+  await expect(page.locator('.cm-content .hljs-keyword')).toHaveText('const')
+  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await expect(page.locator('article .katex')).toBeVisible()
+  await expect(
+    page.frameLocator('article iframe').locator('svg').first(),
+  ).toBeVisible()
+  expect(requests).toEqual([])
+})

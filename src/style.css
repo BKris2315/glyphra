@@ -664,3 +664,84 @@ article button.link {
   font: inherit;
   text-decoration: underline;
 }
+article img {
+  max-width: 100%;
+  height: auto;
+}
+article iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: #fff;
+  border-radius: 8px;
+  height: 260px;
+}
+article .math {
+  overflow: auto;
+  max-width: 100%;
+}
+article .math[data-display='true'] {
+  display: block;
+}
+article a {
+  color: var(--accent);
+}
+article .task-row {
+  list-style: none;
+}
+article .metadata {
+  background: var(--rail);
+  padding: 14px;
+  border: 1px solid var(--edge);
+  font: 13px system-ui;
+}
+article .callout {
+  white-space: pre-line;
+  background: var(--selected);
+  padding: 10px 16px;
+  font: 0.9em/1.6 system-ui;
+  border-radius: 4px;
+}
+article .callout p {
+  margin: 0;
+}
+article .callout p:first-child::first-line {
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+article .warning,
+article .caution {
+  color: light-dark(#a03d25, #ffb790);
+  background: light-dark(#fff0e4, #48322a);
+}
+article pre code {
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}
+.pages .cm-line .hljs-keyword,
+article .hljs-keyword,
+.pages .cm-line .hljs-tag,
+article .hljs-tag {
+  color: light-dark(#8244b3, #d5a5ff);
+}
+.pages .cm-line .hljs-string,
+article .hljs-string,
+.pages .cm-line .hljs-attr,
+article .hljs-attr {
+  color: light-dark(#217452, #86d5ac);
+}
+.pages .cm-line .hljs-number,
+article .hljs-number,
+.pages .cm-line .hljs-title,
+article .hljs-title {
+  color: light-dark(#295bb1, #96baff);
+}
+.pages .cm-line .hljs-comment,
+article .hljs-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+dt {
+  overflow-wrap: anywhere;
+}

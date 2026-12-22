@@ -1,3 +1,5 @@
+import { Reading } from './reading'
+import { frontMatter } from './metadata'
 import {
   chooseFolder,
   readNote,
@@ -65,7 +67,7 @@ Click a line to reveal its formatting. Try *italics*, **bold** or a little \`inl
 
 ## Make it yours
 
-Open the appearance controls to change the typeface and page width. For fewer distractions, enter minimalist mode with **F8**.
+Open the appearance controls to change the typeface and page width. For fewer distractions, enter minimalist mode with **F8**, or press **F9** to focus on the page.
 `
 
 function tab(
@@ -121,6 +123,7 @@ function App() {
   const current = useRef(doc)
   const counter = useRef(0)
   const saving = useRef(false)
+  const metadata = useMemo(() => frontMatter(doc.text), [doc.text])
   const headings = useMemo(() => outline(doc.text), [doc.text])
   const preview = useMemo(
     () => (mode === 'Split' ? render(doc.text) : ''),
@@ -167,6 +170,10 @@ function App() {
           (m) => m[1],
         ),
       )
+      for (const value of frontMatter(t.text)?.fields.tags?.split(',') ?? []) {
+        const tag = value.trim().replace(/^#/, '')
+        if (tag) unique.add(tag)
+      }
       for (const key of unique) index.set(key, [...(index.get(key) ?? []), t])
     }
     return index
@@ -650,12 +657,10 @@ function App() {
         <div className={'pages ' + mode}>
           <div className="editor" ref={host} />
           {mode === 'Split' && (
-            <article
-              onClick={(e) => {
-                const ref = (e.target as HTMLElement).closest<HTMLElement>(
-                  '[data-note]',
-                )?.dataset.note
-                if (!ref) return
+            <Reading
+              html={preview}
+              location={doc.location}
+              onNote={(ref) => {
                 const entry = doc.location && resolve(doc.location, ref)
                 if (entry && doc.location && isNote(entry.path))
                   openEntry(doc.location.folder, entry)
@@ -664,7 +669,6 @@ function App() {
                     'Open the containing folder and select a linked Markdown document.',
                   )
               }}
-              dangerouslySetInnerHTML={{ __html: preview }}
             />
           )}
         </div>
@@ -701,6 +705,13 @@ function App() {
           </div>
           <Group title="Properties">
             <dl>
+              {metadata &&
+                Object.entries(metadata.fields).map(([key, value]) => (
+                  <React.Fragment key={key}>
+                    <dt>{key}</dt>
+                    <dd>{value}</dd>
+                  </React.Fragment>
+                ))}
               <dt>Opened</dt>
               <dd>
                 {doc.opened.toLocaleTimeString([], {
