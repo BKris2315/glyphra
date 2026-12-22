@@ -1,9 +1,10 @@
 # Glyphra changes
 
-
 ## 0.3.0
 
 - Added six palettes, theme and editor preferences, keyboard remapping, searchable emoji and configurable autosave with external-change checks.
+- Added print and export to Markdown, plain text, HTML, TeX, DOCX and optional LibreOffice conversion for PDF and DOC. Exports keep the current file and dirty state intact.
+
 ## 0.2.0
 
 - Redesigned both layouts with compact toolbars, reading statistics, collapsible panels, persistent appearance preferences and F9 focus mode. Added task toggles, live list and link formatting, tags, daily notes, templates and tab-local version snapshots.

@@ -11,6 +11,7 @@ export const defaults = {
   Preferences: 'Ctrl+,',
   Emoji: 'Ctrl+Shift+E',
   Export: 'Ctrl+Shift+X',
+  Print: 'Ctrl+P',
 }
 export type Action = keyof typeof defaults
 export const actions = Object.keys(defaults) as Action[]
@@ -36,7 +37,7 @@ export function binding(
 export function readBindings(json: string) {
   const original = { ...defaults }
   try {
-    const obj = JSON.parse(json)
+    const obj = { ...original, ...JSON.parse(json) }
     if (
       !actions.every((a) => typeof obj[a] === 'string' && obj[a].length <= 30)
     )

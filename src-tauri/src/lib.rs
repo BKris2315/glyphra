@@ -1,3 +1,4 @@
+mod export;
 mod workspace;
 use serde::Serialize;
 use std::{io::Write, sync::Mutex};
@@ -162,6 +163,8 @@ pub fn run() {
         .manage(Documents::default())
         .manage(workspace::Folders::default())
         .invoke_handler(tauri::generate_handler![
+            export::export_copy,
+            export::office_available,
             workspace::pick_folder,
             workspace::read_entry,
             open_markdown,

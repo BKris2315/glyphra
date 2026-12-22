@@ -205,3 +205,78 @@ dialog .filter {
     font-size: 12px;
   }
 }
+.formats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.formats button {
+  border: 1px solid var(--edge);
+  text-align: left;
+  padding: 10px;
+  gap: 10px;
+  white-space: normal;
+}
+.formats button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.formats small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.formats button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.formats svg {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+.export-name {
+  background: var(--rail);
+  padding: 10px;
+  border-radius: 6px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.primary {
+  padding: 9px 16px;
+  background: var(--accent);
+  color: var(--paper);
+}
+.primary:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+#print-draft {
+  display: none;
+}
+@media print {
+  #root {
+    display: none;
+  }
+  #print-draft {
+    display: block;
+    color: #111;
+    line-height: 1.55;
+    border: none;
+    overflow: visible;
+    padding: 0;
+  }
+  #print-draft pre {
+    white-space: pre-wrap;
+    overflow: visible;
+  }
+  #print-draft h1,
+  #print-draft h2,
+  #print-draft h3 {
+    break-after: avoid;
+  }
+  #print-draft a,
+  #print-draft .link {
+    color: inherit;
+  }
+}

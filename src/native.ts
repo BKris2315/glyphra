@@ -56,3 +56,31 @@ export function guardClose(dirty: () => boolean) {
     void stop.then((unlisten) => unlisten())
   }
 }
+
+export function officeAvailable() {
+  return native ? invoke<boolean>('office_available') : Promise.resolve(false)
+}
+
+export async function exportCopy(
+  name: string,
+  extension: string,
+  bytes: Uint8Array,
+) {
+  if (native) {
+    const file = await invoke<string | null>('export_copy', {
+      name,
+      extension,
+      data: Array.from(bytes),
+    })
+    return file ? 'Exported ' + file : ''
+  }
+  const url = URL.createObjectURL(
+    new Blob([new Uint8Array(bytes)], { type: 'application/octet-stream' }),
+  )
+  const download = document.createElement('a')
+  download.href = url
+  download.download = name
+  download.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+  return 'Download requested for ' + name
+}

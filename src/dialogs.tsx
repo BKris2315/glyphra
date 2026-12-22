@@ -17,6 +17,9 @@ export function Modal({
   useLayoutEffect(() => {
     const el = ref.current!
     el.showModal()
+    el.querySelector<HTMLInputElement>(
+      "input[aria-label='Search emoji']",
+    )?.focus()
     return () => el.close()
   }, [])
   return (

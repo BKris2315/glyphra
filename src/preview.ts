@@ -133,3 +133,9 @@ export function outline(text: string) {
   })
   return headings
 }
+
+// Exports use the same inert Markdown parser as the on-screen preview.
+export function exportTokens(text: string) {
+  const header = frontMatter(text)
+  return parser.parse(text.slice(header?.length ?? 0), {})
+}

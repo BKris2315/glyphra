@@ -1,3 +1,6 @@
+import { ExportDialog } from './export-dialog'
+import { exportBytes, filename, type Extension } from './export'
+import { exportCopy } from './native'
 import { Preferences, EmojiPicker } from './dialogs'
 import { actions, readBindings, binding, type Action } from './shortcuts'
 import { Reading } from './reading'
@@ -30,6 +33,7 @@ import {
   Search,
   Settings2,
   Smile,
+  Download,
   Code,
   Columns2,
   PenLine,
@@ -71,7 +75,9 @@ Click a line to reveal its formatting. Try *italics*, **bold** or a little \`inl
 
 ## Make it yours
 
-Open the appearance controls to change the typeface and page width. For fewer distractions, enter minimalist mode with **F8**, or press **F9** to focus on the page.
+Open **Preferences** to choose a color scheme, set shortcuts or enable autosave. Try **F8** for minimalist mode and **F9** to focus.
+
+Use the smile button to insert emoji, or **Export** to share a copy.
 `
 
 function tab(
@@ -276,7 +282,27 @@ function App() {
       report(e)
     }
   }
+  async function exportDraft(ext: Extension) {
+    const data = exportBytes(doc.text, doc.name, doc.format, ext)
+    const result = await exportCopy(filename(doc.name, ext), ext, data)
+    if (result) notify(result)
+  }
+  function printDraft() {
+    const paper = document.createElement('article')
+    paper.id = 'print-draft'
+    paper.innerHTML = render(doc.text)
+    document.getElementById('print-draft')?.remove()
+    document.body.append(paper)
+    dismiss()
+    window.addEventListener('afterprint', () => paper.remove(), { once: true })
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
+  }
   async function save(as = false, target = doc, auto = false) {
+    if (auto && target === current.current && view.current?.composing) {
+      target.changedAt = Date.now()
+      refresh((n) => n + 1)
+      return
+    }
     if (target.saving || !latestTabs.current.includes(target)) return
     target.saving = true
     const snapshot = target.text
@@ -347,6 +373,7 @@ function App() {
         Preferences: () => show('preferences'),
         Emoji: () => show('emoji'),
         Export: () => show('export'),
+        Print: printDraft,
       }
       e.preventDefault()
       e.stopPropagation()
@@ -568,6 +595,9 @@ function App() {
               <Tool label="Open file" action={open}>
                 <FolderOpen />
               </Tool>
+              <Tool label="Export" action={() => show('export')}>
+                <Download />
+              </Tool>
               <Tool label="Save As" action={() => save(true)}>
                 <SaveAll />
               </Tool>
@@ -655,6 +685,14 @@ function App() {
           >
             Exit focus · Esc
           </button>
+        )}
+        {panel === 'export' && (
+          <ExportDialog
+            name={doc.name}
+            close={dismiss}
+            submit={exportDraft}
+            print={printDraft}
+          />
         )}
         {panel === 'preferences' && (
           <Preferences

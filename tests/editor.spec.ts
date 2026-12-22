@@ -277,3 +277,40 @@ test('opt-in autosave skips drafts and stops at external changes', async ({
   expect(await page.evaluate(() => (window as any).writes)).toBe(1)
   expect(await page.evaluate(() => (window as any).disk)).toBe('external')
 })
+test('export downloads unsaved Markdown and leaves the draft dirty', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  await button('New document').click()
+  await page.keyboard.insertText('# Local 🚀\n')
+  await button('Export').click()
+  await page.getByRole('button', { name: 'Markdown .md', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await button('Export copy').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Untitled-1.md')
+  const fs = await import('node:fs/promises')
+  expect(await fs.readFile(await file.path(), 'utf8')).toBe('# Local 🚀\n')
+  await expect(page.locator('footer')).toContainText('Unsaved changes')
+})
+test('print uses a standalone rendered copy and leaves editor source untouched', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.print = () => {
+      document.body.dataset.printed = 'yes'
+    }
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New document' }).click()
+  await page.keyboard.insertText('# Heading\n\n**bold**')
+  await page.keyboard.press('Control+p')
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes')
+  await expect(page.locator('#print-draft h1')).toHaveText('Heading')
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await expect(page.locator('#print-draft')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Source', exact: true }).click()
+  await expect(page.locator('.cm-content')).toContainText('**bold**')
+})
