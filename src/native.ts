@@ -5,6 +5,7 @@ import { decode } from './document'
 export const native = isTauri()
 
 interface DocumentResult {
+  canOverwrite: boolean
   id: number
   name: string
   bytes: number[]
@@ -17,9 +18,9 @@ async function pick(command: string, args?: Record<string, unknown>) {
 }
 
 export async function openNative() {
-  const { id, name, bytes: raw } = await pick('open_markdown')
+  const { id, name, bytes: raw, canOverwrite } = await pick('open_markdown')
   const bytes = new Uint8Array(raw).buffer
-  return { nativeId: id, name, bytes, ...decode(bytes) }
+  return { canOverwrite, nativeId: id, name, bytes, ...decode(bytes) }
 }
 
 export async function saveNative(
@@ -27,14 +28,14 @@ export async function saveNative(
   data: Uint8Array<ArrayBuffer>,
   as: boolean,
 ) {
-  const { id, name } = await pick('save_markdown', {
+  const { id, name, canOverwrite } = await pick('save_markdown', {
     id: as ? null : (source.nativeId ?? null),
     name: source.name,
     expected:
       !as && source.bytes ? Array.from(new Uint8Array(source.bytes)) : null,
     data: Array.from(data),
   })
-  return { nativeId: id, name, bytes: data.buffer }
+  return { canOverwrite, nativeId: id, name, bytes: data.buffer }
 }
 
 export function confirmDiscard(name: string) {

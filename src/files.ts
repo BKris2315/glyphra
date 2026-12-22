@@ -19,6 +19,7 @@ const types = [
 export async function read(file: File, handle?: Handle) {
   const bytes = await file.arrayBuffer()
   return {
+    canOverwrite: !!handle,
     nativeId: undefined as number | undefined,
     name: file.name,
     ...decode(bytes),

@@ -1,3 +1,5 @@
+import { Preferences, EmojiPicker } from './dialogs'
+import { actions, readBindings, binding, type Action } from './shortcuts'
 import { Reading } from './reading'
 import { addProperty, frontMatter } from './metadata'
 import {
@@ -27,6 +29,7 @@ import {
   Maximize2,
   Search,
   Settings2,
+  Smile,
   Code,
   Columns2,
   PenLine,
@@ -42,12 +45,13 @@ import {
   LayoutTemplate,
 } from 'lucide-react'
 import { PropertyForm, Tool, Toolbar, Group, wrap } from './controls'
-import { usePreference } from './preferences'
-import { changeMode, createState } from './editor'
+import { usePreference, useOptions } from './preferences'
+import { changeMode, createState, editorOptions } from './editor'
 import { outline, render } from './preview'
 import { plain } from './document'
 import * as files from './files'
 import './style.css'
+import './dialogs.css'
 
 const welcome = `# Welcome to Glyphra
 
@@ -86,6 +90,9 @@ function tab(
     versions: [] as { label: string; time: Date; text: string }[],
     saved: text,
     scroll: 0,
+    saving: false,
+    paused: false,
+    changedAt: Date.now(),
   }
 }
 type Tab = ReturnType<typeof tab>
@@ -97,19 +104,31 @@ function App() {
   const [mode, setMode] = useState<(typeof modes)[number]>('Live')
   const [minimal, setMinimal] = usePreference<boolean>('minimal', false)
   const [focus, setFocus] = useState(false)
-  const [toolbar, setToolbar] = usePreference<boolean>('toolbar', true)
-  const [status, setStatus] = usePreference<boolean>('status', true)
+  const [options, setOptions] = useOptions()
+  const {
+    toolbar,
+    status,
+    theme,
+    palette,
+    font,
+    size,
+    width,
+    spacing,
+    autosave,
+  } = options
+  const [mapping, storeMapping] = usePreference<string>('shortcuts', '')
+  const keys = useMemo(() => readBindings(mapping), [mapping])
+  const [panel, show] = useState<'preferences' | 'emoji' | 'export'>()
+  function dismiss() {
+    show(undefined)
+    requestAnimationFrame(() => view.current?.focus())
+  }
   const [right, setRight] = useState(() => innerWidth >= 1024)
   const [label, setLabel] = useState('')
   const [templates, setTemplates] = useState(false)
   const [tag, filterTag] = useState('')
   const [query, filter] = useState('')
   const [side, setSide] = useState(() => innerWidth > 900)
-  const [settings, showSettings] = useState(false)
-  const [theme, setTheme] = usePreference<string>('theme', 'system')
-  const [font, setFont] = usePreference<string>('font', 'Georgia, serif')
-  const [size, setSize] = usePreference<number>('size', 18)
-  const [width, setWidth] = usePreference<number>('width', 720)
   const [message, notify] = useState('')
   const [revision, refresh] = useState(0)
   const host = useRef<HTMLDivElement>(null)
@@ -122,7 +141,6 @@ function App() {
   )
   const current = useRef(doc)
   const counter = useRef(0)
-  const saving = useRef(false)
   const metadata = useMemo(() => frontMatter(doc.text), [doc.text])
   const headings = useMemo(() => outline(doc.text), [doc.text])
   const preview = useMemo(
@@ -138,6 +156,7 @@ function App() {
         const active = current.current
         active.state = v.state
         if (trs.some((t) => t.docChanged)) {
+          active.changedAt = Date.now()
           active.text = v.state.doc.toString()
           notify('')
           refresh((n) => n + 1)
@@ -166,6 +185,11 @@ function App() {
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     view.current?.requestMeasure()
   }, [minimal, focus, side, right, doc, toolbar, status])
+  useLayoutEffect(() => {
+    const v = view.current!
+    v.dispatch({ effects: editorOptions(options) })
+    v.requestMeasure()
+  }, [doc, options])
   const words = doc.text.match(/\S+/g)?.length ?? 0
   const dirty = doc.saved !== doc.text
   const tags = useMemo(() => {
@@ -192,7 +216,7 @@ function App() {
   function toggleFocus() {
     closeSearchPanel(view.current!)
     notify('')
-    showSettings(false)
+    show(undefined)
     setFocus((x) => !x)
     view.current?.focus()
   }
@@ -205,6 +229,10 @@ function App() {
     return tab('Untitled-' + ++counter.current + '.md')
   }
   async function close(item: Tab) {
+    if (item.saving) {
+      notify('Saving ' + item.name + '…')
+      return
+    }
     if (item.saved !== item.text && !(await confirmDiscard(item.name))) return
     const rest = tabs.filter((t) => t !== item)
     if (!rest.length) rest.push(blank())
@@ -248,63 +276,81 @@ function App() {
       report(e)
     }
   }
-  async function save(as = false) {
-    if (saving.current) return
-    saving.current = true
-    const snapshot = doc.text
+  async function save(as = false, target = doc, auto = false) {
+    if (target.saving || !latestTabs.current.includes(target)) return
+    target.saving = true
+    const snapshot = target.text
     try {
-      const result = await files.save(doc, snapshot, as)
+      const result = await files.save(target, snapshot, as)
       if (result) {
-        if (doc.saved !== snapshot) version(doc, 'Before save', doc.saved)
-        if (as) doc.location = undefined
-        Object.assign(doc, result, { saved: snapshot })
-        refresh((n) => n + 1)
-        notify('Saved ' + result.name)
+        if (target.saved !== snapshot)
+          version(
+            target,
+            auto ? 'Before autosave' : 'Before save',
+            target.saved,
+          )
+        if (as) target.location = undefined
+        Object.assign(target, result, { saved: snapshot, paused: false })
+        if (!auto) notify('Saved ' + result.name)
       } else notify('Download requested. Check your copy before closing.')
-    } catch (e) {
-      report(e)
+    } catch (error) {
+      if (auto) {
+        target.paused = true
+        notify('Autosave paused for ' + target.name + '. ' + String(error))
+      } else report(error)
     } finally {
-      saving.current = false
+      target.saving = false
+      refresh((n) => n + 1)
     }
   }
   useLayoutEffect(() => {
-    function keys(e: KeyboardEvent) {
-      if (e.isComposing || e.defaultPrevented) return
-      if (e.key === 'F9') {
-        e.preventDefault()
-        toggleFocus()
-        return
-      }
+    if (!autosave) return
+    const timers = tabs
+      .filter(
+        (t) =>
+          !t.paused &&
+          !t.saving &&
+          t.saved !== t.text &&
+          (t.handle || t.canOverwrite),
+      )
+      .map((t) => {
+        const after = Math.max(0, t.changedAt + autosave * 1000 - Date.now())
+        return window.setTimeout(() => void save(false, t, true), after)
+      })
+    return () => timers.forEach((timer) => clearTimeout(timer))
+  }, [tabs, revision, autosave])
+  useLayoutEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (panel || e.isComposing || e.defaultPrevented) return
       if (e.key === 'Escape') {
         if (focus) setFocus(false)
-        else if (settings) showSettings(false)
         else if (innerWidth <= 900) {
           setSide(false)
           setRight(false)
         }
-        view.current?.focus()
         return
       }
-      if (e.key === 'F8') {
-        e.preventDefault()
-        setMinimal(!minimal)
-        return
-      }
-      if (!(e.ctrlKey || e.metaKey)) return
-      if (e.altKey || (e.shiftKey && e.key.toLowerCase() !== 's')) return
       if ((e.target as HTMLElement).matches('input,select,textarea')) return
-      const actions: Record<string, () => void> = {
-        s: () => save(e.shiftKey),
-        o: open,
-        b: () => wrap(view.current!, '**', '**'),
-        i: () => wrap(view.current!, '*', '*'),
-        f: () => openSearchPanel(view.current!),
+      const combo = binding(e)
+      const action = combo && actions.find((name) => keys[name] === combo)
+      if (!action) return
+      const handlers: Record<Action, () => void> = {
+        'New document': () => add(blank()),
+        'Open file': open,
+        Save: () => save(),
+        'Save As': () => save(true),
+        'Find and replace': () => openSearchPanel(view.current!),
+        Bold: () => wrap(view.current!, '**', '**'),
+        Italic: () => wrap(view.current!, '*', '*'),
+        'Switch layout': () => setMinimal(!minimal),
+        'Focus mode': toggleFocus,
+        Preferences: () => show('preferences'),
+        Emoji: () => show('emoji'),
+        Export: () => show('export'),
       }
-      const action = actions[e.key.toLowerCase()]
-      if (Object.hasOwn(actions, e.key.toLowerCase()) && action) {
-        e.preventDefault()
-        action()
-      }
+      e.preventDefault()
+      e.stopPropagation()
+      handlers[action]()
     }
     function warn(e: BeforeUnloadEvent) {
       if (tabs.some((t) => t.text !== t.saved)) {
@@ -312,10 +358,10 @@ function App() {
         e.returnValue = true
       }
     }
-    window.addEventListener('keydown', keys)
+    window.addEventListener('keydown', onKey, true)
     if (!native) window.addEventListener('beforeunload', warn)
     return () => {
-      window.removeEventListener('keydown', keys)
+      window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('beforeunload', warn)
     }
   })
@@ -325,9 +371,13 @@ function App() {
         (minimal ? 'minimal' : 'workspace') + (focus ? ' focused' : '')
       }
       data-theme={theme}
+      data-palette={palette}
       style={
         {
-          '--font': font,
+          '--spacing': spacing,
+          '--font':
+            font +
+            ', "Noto Color Emoji", "Segoe UI Emoji", "Apple Color Emoji"',
           '--size': size + 'px',
           '--width': width + 'px',
         } as React.CSSProperties
@@ -545,6 +595,9 @@ function App() {
               )}
             </nav>
             <div className="bar">
+              <Tool label="Insert emoji" action={() => show('emoji')}>
+                <Smile />
+              </Tool>
               {toolbar && <Toolbar editor={() => view.current!} />}
               <div className="space" />
               <div className="modes">
@@ -566,14 +619,17 @@ function App() {
               >
                 <Search />
               </Tool>
-              <Tool
-                label="Appearance"
-                active={settings}
-                action={() => showSettings(!settings)}
-              >
+              <Tool label="Preferences" action={() => show('preferences')}>
                 <Settings2 />
               </Tool>
-              <Tool label="Focus mode (F9)" action={toggleFocus}>
+              <Tool
+                label={
+                  keys['Focus mode']
+                    ? 'Focus mode (' + keys['Focus mode'] + ')'
+                    : 'Focus mode'
+                }
+                action={toggleFocus}
+              >
                 <Maximize2 />
               </Tool>
             </div>
@@ -600,68 +656,27 @@ function App() {
             Exit focus · Esc
           </button>
         )}
-        {!focus && settings && (
-          <div className="settings">
-            <div className="row">
-              <strong>Appearance</strong>
-              <div className="space" />
-              <Tool label="Close settings" action={() => showSettings(false)}>
-                <X />
-              </Tool>
-            </div>
-            <label>
-              Theme
-              <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-                {['system', 'light', 'dark'].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Typeface
-              <select value={font} onChange={(e) => setFont(e.target.value)}>
-                {['Georgia, serif', 'system-ui', 'monospace'].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Size {size}px
-              <input
-                type="range"
-                min="14"
-                max="26"
-                value={size}
-                onChange={(e) => setSize(+e.target.value)}
-              />
-            </label>
-            <label>
-              Width {width}px
-              <input
-                type="range"
-                min="480"
-                max="1100"
-                value={width}
-                onChange={(e) => setWidth(+e.target.value)}
-              />
-            </label>
-            <label>
-              Formatting toolbar
-              <input
-                type="checkbox"
-                checked={toolbar}
-                onChange={() => setToolbar(!toolbar)}
-              />
-            </label>
-            <label>
-              Status bar
-              <input
-                type="checkbox"
-                checked={status}
-                onChange={() => setStatus(!status)}
-              />
-            </label>
-          </div>
+        {panel === 'preferences' && (
+          <Preferences
+            value={options}
+            set={setOptions}
+            keys={keys}
+            change={(next) => storeMapping(JSON.stringify(next))}
+            close={dismiss}
+          />
+        )}
+        {panel === 'emoji' && (
+          <EmojiPicker
+            close={dismiss}
+            insert={(symbol) => {
+              const v = view.current!
+              v.dispatch(v.state.replaceSelection(symbol), {
+                userEvent: 'input',
+                scrollIntoView: true,
+              })
+              dismiss()
+            }}
+          />
         )}
         <div className={'pages ' + mode}>
           <div className="editor" ref={host} />
@@ -692,7 +707,13 @@ function App() {
         {!focus && status && (
           <footer>
             <b className={dirty ? 'dirty' : ''} />
-            {dirty ? 'Unsaved changes' : doc.bytes ? 'Saved' : 'In memory'}
+            {dirty
+              ? doc.paused
+                ? 'Autosave paused'
+                : 'Unsaved changes'
+              : doc.bytes
+                ? 'Saved'
+                : 'In memory'}
             <i />
             {words.toLocaleString()} words{' '}
             <span>{doc.text.length.toLocaleString()} characters</span>

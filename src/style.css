@@ -357,7 +357,6 @@ footer b {
 footer .dirty {
   background: #d58b39;
 }
-.settings,
 [role='status'] {
   position: absolute;
   z-index: 5;
@@ -371,13 +370,6 @@ footer .dirty {
   max-width: 95%;
   max-height: calc(100% - 96px);
   overflow: auto;
-}
-.settings label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 7px 4px;
 }
 [role='status'] {
   top: auto;
@@ -543,9 +535,6 @@ article {
   }
   .bar {
     flex-wrap: wrap;
-  }
-  .settings {
-    top: 120px;
   }
   .cm-editor .cm-content,
   article {

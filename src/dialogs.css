@@ -1,0 +1,207 @@
+[data-palette='Ocean'] {
+  --accent: light-dark(#11669c, #75cbef);
+  --paper: light-dark(#fbfdff, #13232f);
+  --rail: light-dark(#edf4fa, #101c27);
+  --ink: light-dark(#172e40, #e2f1fb);
+}
+[data-palette='Iris'] {
+  --accent: light-dark(#7041b3, #c8afff);
+  --paper: light-dark(#fdfaff, #252135);
+  --rail: light-dark(#f5effb, #1d192b);
+  --ink: light-dark(#302747, #f0eafe);
+}
+[data-palette='Sepia'] {
+  --accent: light-dark(#96541e, #edb17b);
+  --paper: light-dark(#fbf1db, #30251d);
+  --rail: light-dark(#f4e6cc, #281f19);
+  --ink: light-dark(#442c1d, #ffebcf);
+}
+[data-palette='Slate'] {
+  --accent: light-dark(#414c5b, #c7d4e4);
+  --paper: light-dark(#fff, #202226);
+  --rail: light-dark(#f3f4f6, #181a1d);
+  --ink: light-dark(#22252a, #eef0f4);
+}
+[data-palette='Rose'] {
+  --accent: light-dark(#a03156, #ffa8c2);
+  --paper: light-dark(#fffafb, #302128);
+  --rail: light-dark(#f8eff1, #251a20);
+  --ink: light-dark(#472534, #ffe8f0);
+}
+[data-palette='Grove'] {
+  --accent: light-dark(#28735e, #e0b576);
+}
+main[data-palette]:not([data-palette='Grove']) {
+  --selected: color-mix(in srgb, var(--accent) 16%, var(--paper));
+  --muted: color-mix(in srgb, var(--ink) 74%, var(--paper));
+  --hover: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  --edge: color-mix(in srgb, var(--ink) 14%, var(--rail));
+  --shade: color-mix(in srgb, var(--ink) 6%, var(--paper));
+}
+main .Live .cm-scroller,
+main article {
+  line-height: var(--spacing);
+}
+main .cm-editor .cm-gutters {
+  background: var(--rail);
+  color: var(--muted);
+  border-color: var(--edge);
+}
+dialog {
+  color: var(--ink);
+  background: var(--paper);
+  width: min(490px, 94vw);
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: 0 20px 70px #0004;
+  max-height: 94dvh;
+}
+dialog::backdrop {
+  background: #12171960;
+  backdrop-filter: blur(3px);
+}
+.dialog-content {
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
+}
+.dialog-heading {
+  padding: 14px 18px;
+  font-size: 17px;
+}
+.dialog-heading strong {
+  font-weight: 620;
+}
+.options {
+  padding: 10px 22px 22px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.prefs-nav {
+  display: flex;
+  gap: 4px;
+  padding: 0 18px 10px;
+  border-bottom: 1px solid var(--edge);
+}
+.prefs-nav button {
+  padding-inline: 12px;
+}
+.options label,
+.binding {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+}
+.options input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+}
+.options input[type='range'] {
+  width: 42%;
+  margin-left: auto;
+}
+.options output {
+  width: 53px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.options h4 {
+  margin: 12px 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--muted);
+}
+.theme-row,
+.palettes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 16px;
+}
+.theme-row button,
+.palettes button,
+.binding button {
+  border: 1px solid var(--edge);
+  justify-content: center;
+  text-transform: capitalize;
+  min-height: 36px;
+}
+.palettes button {
+  justify-content: flex-start;
+  background: var(--rail);
+  color: var(--ink);
+  padding: 10px;
+}
+.palettes b {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.palettes svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+.palettes button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.options p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.options p[role='alert'] {
+  color: light-dark(#aa3421, #ffad94);
+}
+.binding button {
+  min-width: 106px;
+  min-height: 28px;
+  font: 12px monospace;
+  text-transform: none;
+}
+.reset {
+  color: var(--accent);
+  margin-top: 12px;
+  padding-left: 0;
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(39px, 1fr));
+  gap: 3px;
+}
+.emoji-grid button {
+  font:
+    23px 'Noto Color Emoji',
+    'Apple Color Emoji',
+    'Segoe UI Emoji',
+    sans-serif;
+  justify-content: center;
+  min-height: 40px;
+  padding: 3px;
+}
+dialog .filter {
+  margin: 0 20px 9px;
+  background: var(--rail);
+  min-height: 36px;
+}
+@media (max-width: 440px) {
+  .palettes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .prefs-nav button {
+    padding-inline: 6px;
+  }
+  .options {
+    padding-inline: 14px;
+  }
+  .theme-row button {
+    gap: 4px;
+    font-size: 12px;
+  }
+}

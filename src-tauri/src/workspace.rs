@@ -134,6 +134,7 @@ pub async fn read_entry(
         register(&docs, tauri_plugin_dialog::FilePath::Path(path), bytes)
     } else {
         Ok(Document {
+            can_overwrite: false,
             id: 0,
             name: String::new(),
             bytes,

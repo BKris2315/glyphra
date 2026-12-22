@@ -193,3 +193,87 @@ test('templates, tags, properties and session history open independent drafts', 
     .click()
   await expect(page.locator('.cm-content')).toContainText('later changes')
 })
+
+test('preferences, key mapping and searchable emoji survive layout changes', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  await button('Preferences').click()
+  await button('Ocean').click()
+  await button('dark').click()
+  await button('Editor').click()
+  await page.getByLabel('Line numbers').check()
+  await button('Shortcuts').click()
+  await button('Map Switch layout').click()
+  await page.keyboard.press('F9')
+  await expect(page.getByRole('alert')).toContainText('assigned')
+  await page.keyboard.press('F7')
+  await button('Close dialog').click()
+  await page.reload()
+  await expect(page.locator('main')).toHaveAttribute('data-palette', 'Ocean')
+  await expect(page.locator('main')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('.cm-lineNumbers')).toBeVisible()
+  await page.keyboard.press('F7')
+  await expect(page.locator('main')).toHaveClass(/minimal/)
+  await button('New document').click()
+  await page.keyboard.type('Hi ')
+  await button('Insert emoji').click()
+  await page.getByLabel('Search emoji').fill('rocket')
+  await button('rocket').click()
+  await expect(page.locator('.cm-content')).toContainText('Hi 🚀')
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.cm-content')).not.toContainText('🚀')
+})
+test('opt-in autosave skips drafts and stops at external changes', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as any
+    w.disk = 'original'
+    w.writes = 0
+    w.showOpenFilePicker = async () => [
+      {
+        getFile: async () => new File([w.disk], 'auto.md'),
+        createWritable: async () => ({
+          async write(data: Uint8Array) {
+            w.disk = new TextDecoder().decode(data)
+            w.writes++
+          },
+          async close() {},
+          async abort() {},
+        }),
+      },
+    ]
+    w.showSaveFilePicker = async () => {
+      w.writes += 100
+      throw Error('Unexpected picker')
+    }
+  })
+  await page.goto('/')
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  await button('Preferences').click()
+  await button('Editor').click()
+  await page.getByLabel('Autosave').selectOption('2')
+  await button('Close dialog').click()
+  await button('Open file').click()
+  await expect(page.locator('.cm-content')).toHaveText('original')
+  await page.keyboard.press('End')
+  await page.keyboard.type('!')
+  await button('New document').click()
+  await page.keyboard.type('unsaved draft')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).disk))
+    .toBe('original!')
+  await page.locator('.tabs').getByText('auto.md').click()
+  await page.evaluate(() => {
+    ;(window as any).disk = 'external'
+  })
+  await page.locator('.cm-content').focus()
+  await page.keyboard.type('?')
+  await expect(page.getByRole('status')).toContainText('Autosave paused')
+  expect(await page.evaluate(() => (window as any).writes)).toBe(1)
+  expect(await page.evaluate(() => (window as any).disk)).toBe('external')
+})

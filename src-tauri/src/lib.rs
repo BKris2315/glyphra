@@ -10,6 +10,8 @@ struct Documents(Mutex<Vec<FilePath>>);
 
 #[derive(Serialize)]
 struct Document {
+    #[serde(rename = "canOverwrite")]
+    can_overwrite: bool,
     id: usize,
     name: String,
     bytes: Vec<u8>,
@@ -25,7 +27,12 @@ fn register(docs: &Documents, path: FilePath, bytes: Vec<u8>) -> Result<Document
     let mut list = docs.0.lock().map_err(|_| "Document registry unavailable")?;
     let id = list.len();
     list.push(path);
-    Ok(Document { id, name, bytes })
+    Ok(Document {
+        id,
+        name,
+        bytes,
+        can_overwrite: cfg!(desktop),
+    })
 }
 
 #[tauri::command]
@@ -101,6 +108,7 @@ async fn save_markdown(
             &data,
         )?;
         return Ok(Some(Document {
+            can_overwrite: true,
             id,
             name,
             bytes: vec![],

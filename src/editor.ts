@@ -12,7 +12,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { GFM } from '@lezer/markdown'
 import { minimalSetup } from 'codemirror'
 import { search, searchKeymap } from '@codemirror/search'
-import { keymap } from '@codemirror/view'
+import { keymap, lineNumbers } from '@codemirror/view'
 
 const styles: Record<string, string> = {
   StrongEmphasis: 'strong',
@@ -181,6 +181,20 @@ const live = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 )
 
+const preferences = new Compartment()
+export function editorOptions(opts: {
+  lines: boolean
+  wrap: boolean
+  tabs: number
+  spell: boolean
+}) {
+  return preferences.reconfigure([
+    opts.wrap ? EditorView.lineWrapping : [],
+    opts.lines ? lineNumbers() : [],
+    EditorState.tabSize.of(opts.tabs),
+    EditorView.contentAttributes.of({ spellcheck: String(opts.spell) }),
+  ])
+}
 const formatting = new Compartment()
 export const changeMode = (enabled: boolean) =>
   formatting.reconfigure(enabled ? live : [])
@@ -192,8 +206,8 @@ export function createState(doc: string) {
       minimalSetup,
       markdown({ extensions: GFM }),
       search({ top: true }),
-      keymap.of(searchKeymap),
-      EditorView.lineWrapping,
+      keymap.of(searchKeymap.filter((k) => k.key !== 'Mod-f')),
+      preferences.of(EditorView.lineWrapping),
       EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
       formatting.of(live),
     ],

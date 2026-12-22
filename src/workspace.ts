@@ -4,7 +4,11 @@ import { decode } from './document'
 
 export type Entry = {
   path: string
-  read: () => Promise<{ bytes: ArrayBuffer; nativeId?: number }>
+  read: () => Promise<{
+    bytes: ArrayBuffer
+    nativeId?: number
+    canOverwrite?: boolean
+  }>
 }
 export type Folder = { name: string; entries: Map<string, Entry> }
 export type Location = { folder: Folder; entry: Entry }
@@ -23,12 +27,14 @@ export async function chooseFolder(): Promise<Folder | undefined> {
       entries.set(path, {
         path,
         read: async () => {
-          const result = await invoke<{ id: number; bytes: number[] }>(
-            'read_entry',
-            { folder: folder.id, index },
-          )
+          const result = await invoke<{
+            id: number
+            bytes: number[]
+            canOverwrite: boolean
+          }>('read_entry', { folder: folder.id, index })
           return {
             nativeId: result.id,
+            canOverwrite: result.canOverwrite,
             bytes: new Uint8Array(result.bytes).buffer,
           }
         },
