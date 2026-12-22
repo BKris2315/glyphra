@@ -1,6 +1,16 @@
 # Glyphra
 
-An offline-first Markdown editor licensed under GPL-3.0-only. No account, telemetry, ads or cloud service. The first milestone targets a local browser so the editing model can be exercised before packaging.
+An offline-first Markdown editor licensed under GPL-3.0-only. No account, telemetry, ads or cloud service. Glyphra runs in its own Tauri window and bundles the editor locally. Users can launch it from their application menu without Node.js, a browser tab or a development server.
+
+## Install on Ubuntu or Debian (x86-64)
+
+The local build is in `releases/Glyphra_0.1.0_amd64.deb`. Generated installers are excluded from Git. From the project root run
+
+```sh
+sudo apt install ./releases/Glyphra_0.1.0_amd64.deb
+```
+
+Open **Glyphra** from Applications or run `glyphra`. The package manager may need network access for GTK 3 and WebKitGTK 4.1 during installation. Editing is offline. This is an unsigned development build.
 
 ## Architecture decision
 
@@ -8,22 +18,27 @@ Use strict TypeScript and React for the shell. Keep layout (Workspace or Minimal
 
 Milkdown and [ProseMirror Markdown](https://prosemirror.net/docs/ref/#markdown) are MIT alternatives for structured rich text. Parsing to a schema and serializing back can change whitespace, delimiters and unrecognized extensions. Prefer source editing even when this limits visual fidelity. Test byte preservation including BOM, trailing spaces and final newlines. Refuse unsupported input instead of silently normalizing it.
 
-Plan [Tauri 2 and Rust](https://v2.tauri.app/start/prerequisites/) for the Windows, Linux and Android shells. System webviews reduce bundled runtime size but require tests across WebView2, WebKitGTK and Android WebView. Keep platform I/O behind adapters, grant access only to selected resources and detect stale writes. On Android use [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files) content URIs and persisted grants. Handle revoked permissions, provider failures and lack of atomic rename. Never assume a URI is a filesystem path.
+Use [Tauri 2 and Rust](https://v2.tauri.app/start/prerequisites/) for the Windows, Linux and Android shells. System webviews reduce bundled runtime size but require tests across WebView2, WebKitGTK and Android WebView. Keep platform I/O behind adapters, grant access only to selected resources and detect stale writes. On Android use [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files) content URIs and persisted grants. Handle revoked permissions, provider failures and lack of atomic rename. Never assume a URI is a filesystem path.
 
-Initial npm metadata review found MIT for React, CodeMirror, Lezer, markdown-it and Vite, ISC for Lucide, Apache-2.0 for TypeScript and Playwright, and MIT or Apache-2.0 for the Tauri CLI. Review native crates, bundled assets and notices before shipping. No native platform has been validated.
+Initial npm metadata review found MIT for React, CodeMirror, Lezer, markdown-it and Vite, ISC for Lucide, Apache-2.0 for TypeScript and Playwright, and MIT or Apache-2.0 for the Tauri CLI. Review native crates, bundled assets and notices before shipping. Rust dependencies are locked in src-tauri/Cargo.lock. Metadata includes MIT, Apache-2.0, MPL-2.0 and Unicode-3.0 among others.
 
 See [ROADMAP.md](ROADMAP.md) for milestones.
 
-## Run the browser MVP
+## Build standalone apps
 
-Use Node 24 and npm 11. The first install needs registry access or a populated cache.
+Install Node 24, npm 11, stable Rust and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/). Run `npm ci --ignore-scripts`. Use `npm run dev` for the desktop shell. The optional `npm run dev:web` starts the browser test harness.
 
-```sh
-npm ci --ignore-scripts
-npm run dev
-```
+| Target | Build command | Output under src-tauri |
+| --- | --- | --- |
+| Debian or Ubuntu | `npm run installer:linux` | `target/release/bundle/deb/*.deb` |
+| Windows with WebView2 installed | `npm run installer:windows` | `target/release/bundle/nsis/*.exe` |
+| Android ARM64 test package | `npm run installer:android` | `gen/android/app/build/outputs/apk/` |
 
-Open the local address printed by Vite. For an offline production build run `npm run build` then `npm run preview`. Keep the local server running. There is no hosted service or service worker.
+For Android configure the SDK, NDK and JDK, then run `npm run tauri -- android init --ci` followed by `npm run tauri -- icon src-tauri/glyphra.svg` before building. Generated platform files are ignored. Android currently requests a new document for every save to avoid overwriting provider data. Persistent write grants, device validation and release signing are pending. The Windows build expects the system WebView2 runtime and skips bundling or downloading it.
+
+The manual Standalone installers workflow builds the three targets independently. It has not yet been run. Windows and Android remain unverified.
+
+## Editing
 
 Use F8 to toggle layouts. Live reveals formatting markers on the active line. Source shows the full text. Split adds a read-only preview. Drag the sidebar's lower right edge to resize it. Appearance controls apply to this session.
 
@@ -41,7 +56,7 @@ Use F8 to toggle layouts. Live reveals formatting markers on the active line. So
 - Use UTF-8 with consistent LF or CRLF. BOM and trailing whitespace are preserved. Files with NULs, malformed UTF-8, mixed or lone CR endings are refused.
 - Where file handles are available, Save checks the last read bytes before writing. A change between that check and the write is still possible. Save As follows the picker’s overwrite confirmation. Other browsers download a copy and keep the dirty flag because completion cannot be verified.
 - Close prompts are best effort. There is no crash recovery or autosave yet. Save frequently. Live view covers common inline formatting and headings. Split supports tables and strikethrough. Links are inert, images show alt text and embedded HTML is escaped.
-- Verified locally with Chrome on Linux, including a narrow viewport. Browser tests simulate file handles. Real picker dialogs, other engines, native builds and Android devices remain unverified. The initial production JS bundle is about 313 kB gzipped and triggers Vite's size warning.
+- Verified the extracted Linux package under virtual X11 on Ubuntu 22.04 with temporary WebKitGTK libraries. Tested opening through the GTK dialog, editing and saving exact bytes. System installation and removal remain untested. Chrome regression tests use simulated handles. The embedded JS bundle triggers a Vite size warning at about 316 kB gzipped.
 - The lockfile also includes BSD-2-Clause, BSD-3-Clause and Python-2.0 metadata. This inventory is not a full distribution notice audit.
 
 ## Checks
@@ -49,6 +64,7 @@ Use F8 to toggle layouts. Live reveals formatting markers on the active line. So
 ```sh
 npm test
 npm run build
+cargo test --locked --release --lib --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
 npx playwright install chromium
 npm run e2e
 ```

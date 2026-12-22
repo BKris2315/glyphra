@@ -15,4 +15,4 @@ The first usable increment covers the editor, both layouts and basic local files
 
 ## Current checkpoint
 
-The browser MVP covers steps 1–3 and part of steps 4 and 6. Next, exercise the browser adapter with actual pickers, implement recovery drafts with explicit restoration, and test conflict handling across restarts. Then add folder workspaces and recent documents. Native packaging, advanced syntax, exports and release validation remain open.
+Standalone installers are the delivery target. The editor covers steps 1–3 and portions of steps 4 and 6. Step 7 has a working Linux .deb with native file dialogs and byte-preserving saves. Verify clean installation and removal, Windows NSIS and Android ARM64 builds, persistent Android grants, and device behavior next. The web harness remains available for automated tests. Recovery drafts, folder workspaces, advanced syntax, exports and release validation remain open.
