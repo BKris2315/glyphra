@@ -745,3 +745,26 @@ article .hljs-comment {
 dt {
   overflow-wrap: anywhere;
 }
+.add-property {
+  font-size: 12px;
+  margin: 6px 6px 0;
+  border: 1px dashed var(--edge);
+  color: var(--accent);
+}
+.property {
+  display: grid;
+  padding: 4px 8px;
+  gap: 6px;
+}
+.property p {
+  overflow-wrap: anywhere;
+}
+.library-switch {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 900px) {
+  .inspector {
+    max-width: 90vw;
+  }
+}

@@ -1,5 +1,5 @@
 import { Reading } from './reading'
-import { frontMatter } from './metadata'
+import { addProperty, frontMatter } from './metadata'
 import {
   chooseFolder,
   readNote,
@@ -14,7 +14,7 @@ import { confirmDiscard, guardClose, native } from './native'
 import React, { useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EditorView } from '@codemirror/view'
-import { openSearchPanel } from '@codemirror/search'
+import { openSearchPanel, closeSearchPanel } from '@codemirror/search'
 import {
   Feather,
   FileText,
@@ -41,7 +41,7 @@ import {
   CalendarDays,
   LayoutTemplate,
 } from 'lucide-react'
-import { Tool, Toolbar, Group, wrap } from './controls'
+import { PropertyForm, Tool, Toolbar, Group, wrap } from './controls'
 import { usePreference } from './preferences'
 import { changeMode, createState } from './editor'
 import { outline, render } from './preview'
@@ -104,7 +104,7 @@ function App() {
   const [templates, setTemplates] = useState(false)
   const [tag, filterTag] = useState('')
   const [query, filter] = useState('')
-  const [side, setSide] = useState(() => innerWidth > 760)
+  const [side, setSide] = useState(() => innerWidth > 900)
   const [settings, showSettings] = useState(false)
   const [theme, setTheme] = usePreference<string>('theme', 'system')
   const [font, setFont] = usePreference<string>('font', 'Georgia, serif')
@@ -155,10 +155,17 @@ function App() {
       v.setState(doc.state)
       v.scrollDOM.scrollTop = doc.scroll
       notify('')
+      setLabel('')
     }
     v.dispatch({ effects: changeMode(mode === 'Live') })
     v.focus()
   }, [doc, mode])
+  useLayoutEffect(() => {
+    document
+      .querySelector('.tabs .chosen')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    view.current?.requestMeasure()
+  }, [minimal, focus, side, right, doc, toolbar, status])
   const words = doc.text.match(/\S+/g)?.length ?? 0
   const dirty = doc.saved !== doc.text
   const tags = useMemo(() => {
@@ -183,6 +190,8 @@ function App() {
     refresh((n) => n + 1)
   }
   function toggleFocus() {
+    closeSearchPanel(view.current!)
+    notify('')
     showSettings(false)
     setFocus((x) => !x)
     view.current?.focus()
@@ -726,6 +735,14 @@ function App() {
               <dt>Lines</dt>
               <dd>{doc.state.doc.lines}</dd>
             </dl>
+            <PropertyForm
+              key={tabs.indexOf(doc)}
+              insert={(key, value) => {
+                const changes = addProperty(doc.text, key, value)
+                view.current!.dispatch({ changes, userEvent: 'input' })
+                view.current!.focus()
+              }}
+            />
           </Group>
           <Group title="Outline" count={headings.length}>
             {!headings.length && <p>No headings yet.</p>}

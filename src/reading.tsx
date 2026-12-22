@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { isNote, resolve, type Location } from './workspace'
-import diagramLibrary from 'mermaid/dist/mermaid.min.js?url'
 import 'katex/dist/katex.min.css'
 
 function diagram(node: HTMLElement) {
@@ -9,10 +8,8 @@ function diagram(node: HTMLElement) {
   const frame = document.createElement('iframe')
   frame.title = 'Mermaid diagram'
   frame.setAttribute('sandbox', 'allow-scripts')
-  // Only the two packaged scripts run. The drawing is escaped as plain text.
-  const content = document.createElement('div')
-  content.textContent = text
-  frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>body{margin:8px;font:14px system-ui}svg{display:block;margin:auto}</style><div class="mermaid">${content.innerHTML}</div><script src="${diagramLibrary}"></script><script src="/diagram.js"></script>`
+  // The fragment stays local. Document text is never interpolated into HTML.
+  frame.src = '/diagram.html#' + encodeURIComponent(text)
   node.replaceWith(frame)
 }
 

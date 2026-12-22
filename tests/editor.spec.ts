@@ -135,9 +135,13 @@ test('folder navigation and relative links preserve open edits', async ({
   await page.getByRole('button', { name: 'Open folder' }).click()
   await (await pick).setFiles('tests/fixtures/library')
   await page.getByText('first.md', { exact: true }).click()
+  await expect(page.locator('.cm-content')).toContainText('Second')
+  await expect(page.locator('.cm-content')).toBeFocused()
   await page.keyboard.press('Control+End')
   await page.keyboard.insertText(' local edit')
+  await expect(page.locator('.cm-content')).toContainText('local edit')
   await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await expect(page.locator('article img')).toHaveJSProperty('naturalWidth', 1)
   await page.locator('article').getByText('Second').click()
   await expect(page.locator('.cm-content')).toContainText('Destination')
   await page.locator('article').getByText('Back').click()
@@ -160,4 +164,32 @@ test('offline math, live code and isolated diagrams', async ({ page }) => {
     page.frameLocator('article iframe').locator('svg').first(),
   ).toBeVisible()
   expect(requests).toEqual([])
+})
+
+test('templates, tags, properties and session history open independent drafts', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  await button('Templates').click()
+  await button('Project plan').click()
+  await button('+ Add property').click()
+  await page.getByLabel('Property name').fill('tags')
+  await page.getByLabel('Property value').fill('goals')
+  await button('Add').click()
+  await expect(page.locator('.library')).toContainText('goals')
+  await page.getByLabel('Version label').fill('First pass')
+  await button('Save version').click()
+  await button('Source').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.insertText('later changes')
+  await page.getByText('First pass', { exact: true }).click()
+  await expect(page.locator('.cm-content')).not.toContainText('later changes')
+  await expect(page.locator('.cm-content')).toContainText('tags: "goals"')
+  await page
+    .locator('.tabs')
+    .getByText('Project plan.md', { exact: true })
+    .click()
+  await expect(page.locator('.cm-content')).toContainText('later changes')
 })

@@ -65,3 +65,15 @@ test('advanced syntax keeps line offsets and escapes untrusted metadata, code an
   ])
     assert.ok(html.includes(part), part)
 })
+
+import { addProperty } from '../src/metadata.ts'
+test('property insertion preserves original syntax and refuses ambiguous headers', () => {
+  const source = '---\ntitle: "X"   # keep comment\n---\n\nBody '
+  const { from, insert } = addProperty(source, 'category', 'a: b')
+  assert.equal(
+    source.slice(0, from) + insert + source.slice(from),
+    '---\ncategory: "a: b"\ntitle: "X"   # keep comment\n---\n\nBody ',
+  )
+  assert.throws(() => addProperty(source, 'title', 'duplicate'))
+  assert.throws(() => addProperty('---\n[bad', 'key', 'value'))
+})

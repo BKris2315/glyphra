@@ -189,3 +189,62 @@ export function Toolbar({ editor }: { editor: () => EditorView }) {
     </div>
   )
 }
+
+export function PropertyForm({
+  insert,
+}: {
+  insert: (key: string, value: string) => void
+}) {
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+  if (!adding)
+    return (
+      <button className="add-property" onClick={() => setAdding(true)}>
+        + Add property
+      </button>
+    )
+  return (
+    <form
+      className="property"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const data = new FormData(event.currentTarget)
+        try {
+          insert(String(data.get('key')).trim(), String(data.get('value')))
+          setAdding(false)
+          setError('')
+        } catch (e) {
+          setError(String(e))
+        }
+      }}
+    >
+      <input
+        autoFocus
+        aria-label="Property name"
+        name="key"
+        placeholder="Property name"
+        required
+      />
+      <input
+        aria-label="Property value"
+        name="value"
+        placeholder="Value"
+        required
+      />
+      {error && <p role="alert">{error}</p>}
+      <div className="row">
+        <button
+          type="button"
+          onClick={() => {
+            setAdding(false)
+            setError('')
+          }}
+        >
+          Cancel
+        </button>
+        <div className="space" />
+        <button>Add</button>
+      </div>
+    </form>
+  )
+}
