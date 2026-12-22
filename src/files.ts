@@ -1,3 +1,4 @@
+import { native, openNative, saveNative } from './native'
 import { decode, encode, type Format } from './document.ts'
 
 export type Handle = {
@@ -17,10 +18,17 @@ const types = [
 
 export async function read(file: File, handle?: Handle) {
   const bytes = await file.arrayBuffer()
-  return { name: file.name, ...decode(bytes), handle, bytes }
+  return {
+    nativeId: undefined as number | undefined,
+    name: file.name,
+    ...decode(bytes),
+    handle,
+    bytes,
+  }
 }
 
 export async function open() {
+  if (native) return openNative()
   if (pickers.showOpenFilePicker) {
     const [handle] = await pickers.showOpenFilePicker({ types })
     return read(await handle.getFile(), handle)
@@ -40,6 +48,7 @@ export async function save(
   source: {
     name: string
     format: Format
+    nativeId?: number
     handle?: Handle
     bytes?: ArrayBuffer
   },
@@ -47,6 +56,7 @@ export async function save(
   as: boolean,
 ) {
   const data = encode(text, source.format)
+  if (native) return saveNative(source, data, as)
   let handle = as ? undefined : source.handle
   if (!handle && pickers.showSaveFilePicker) {
     handle = await pickers.showSaveFilePicker({

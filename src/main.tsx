@@ -1,3 +1,4 @@
+import { confirmDiscard, guardClose, native } from './native'
 import React, { useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EditorView } from '@codemirror/view'
@@ -111,6 +112,12 @@ function App() {
   const [, refresh] = useState(0)
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const latestTabs = useRef(tabs)
+  latestTabs.current = tabs
+  useLayoutEffect(
+    () => guardClose(() => latestTabs.current.some((t) => t.text !== t.saved)),
+    [],
+  )
   const current = useRef(doc)
   const counter = useRef(0)
   const saving = useRef(false)
@@ -157,12 +164,8 @@ function App() {
   function blank() {
     return tab('Untitled-' + ++counter.current + '.md')
   }
-  function close(item: Tab) {
-    if (
-      item.saved !== item.text &&
-      !confirm('Discard unsaved changes to ' + item.name + '?')
-    )
-      return
+  async function close(item: Tab) {
+    if (item.saved !== item.text && !(await confirmDiscard(item.name))) return
     const rest = tabs.filter((t) => t !== item)
     if (!rest.length) rest.push(blank())
     setTabs(rest)
@@ -244,7 +247,7 @@ function App() {
       }
     }
     window.addEventListener('keydown', keys)
-    window.addEventListener('beforeunload', warn)
+    if (!native) window.addEventListener('beforeunload', warn)
     return () => {
       window.removeEventListener('keydown', keys)
       window.removeEventListener('beforeunload', warn)
