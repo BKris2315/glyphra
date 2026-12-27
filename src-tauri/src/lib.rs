@@ -166,6 +166,7 @@ pub fn run() {
             export::export_copy,
             export::office_available,
             workspace::pick_folder,
+            workspace::create_entry,
             workspace::read_entry,
             open_markdown,
             save_markdown,

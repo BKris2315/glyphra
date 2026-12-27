@@ -263,6 +263,26 @@ function App() {
       report(e)
     }
   }
+  async function createEntry(
+    folder: Folder,
+    parent: string,
+    name: string,
+    directory: boolean,
+  ) {
+    try {
+      const entry = await folder.create!(parent, name, directory)
+      // Open tabs share the same index, so only the wrapper is replaced.
+      setFolder((old) =>
+        old?.entries === folder.entries ? { ...folder } : old,
+      )
+      if (entry) await openEntry(folder, entry)
+      else notify('Created folder ' + name)
+      return true
+    } catch (e) {
+      report(e)
+      return false
+    }
+  }
   async function pickFolder() {
     try {
       const chosen = await chooseFolder()
@@ -498,6 +518,9 @@ function App() {
                     active={doc.location?.entry}
                     query={query}
                     open={(entry) => openEntry(folder, entry)}
+                    create={(parent, name, directory) =>
+                      createEntry(folder, parent, name, directory)
+                    }
                   />
                 </Group>
               )}

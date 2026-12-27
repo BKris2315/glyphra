@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added New file and New folder to the desktop folder tree, for the root and every subfolder. Creation never replaces an existing item. The tree now lists folders without Markdown files too.
 - Added user, build and contribution guides, a Markdown example, project screenshots, fair-use guidance and direct dependency license notices.
 
 ## 0.3.0

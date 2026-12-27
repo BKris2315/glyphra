@@ -638,6 +638,28 @@ article {
   cursor: pointer;
   padding: 6px 4px;
   overflow-wrap: anywhere;
+  position: relative;
+}
+.tree-tools {
+  position: absolute;
+  inset: 0 0 auto auto;
+  display: flex;
+  background: var(--rail);
+  opacity: 0;
+}
+.library summary:hover .tree-tools,
+.library summary:focus-visible .tree-tools,
+.tree-tools:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .tree-tools {
+    opacity: 1;
+  }
+}
+.new-entry {
+  display: flex;
+  margin: 3px 4px;
 }
 .library details {
   padding-left: 10px;

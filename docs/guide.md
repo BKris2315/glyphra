@@ -23,6 +23,8 @@
 
 Open a folder in Workspace and select a document in its tree to enable relative Markdown links and local PNG, JPEG, GIF and WebP images in Split. The desktop index skips dotfiles, symlinks and node_modules, with a 50,000-entry scan limit. Images are limited to 8 MiB each. Reopen the folder to rescan it. The browser test harness opens folder files as copies.
 
+In the desktop app, use the **New file** and **New folder** buttons above the tree to add to the top level. Hover over a folder, or move keyboard focus to it, for the same buttons inside that folder. Type a name and press Enter, or press Escape to cancel. A file without a Markdown extension gets `.md`, and the new empty note opens in a tab. An existing file or folder is never replaced. Names that are hidden or that Windows does not allow are refused on every platform so that a library stays portable.
+
 History saves named snapshots and the previous text on successful saves. Click a snapshot to open a separate draft. Snapshots last only until the original tab closes.
 
 ## Keyboard shortcuts

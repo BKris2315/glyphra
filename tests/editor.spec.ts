@@ -147,6 +147,131 @@ test('folder navigation and relative links preserve open edits', async ({
   await page.locator('article').getByText('Back').click()
   await expect(page.locator('.cm-content')).toContainText('local edit')
 })
+test('browser folder copies offer no creation controls', async ({ page }) => {
+  await page.goto('/')
+  const pick = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await (await pick).setFiles('tests/fixtures/library')
+  await expect(page.getByText('first.md', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: /New (file|folder)/ }),
+  ).toHaveCount(0)
+})
+test.describe('native folder creation', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as any
+      const dirs = ['', 'empty', 'notes']
+      const files = ['first.md', 'notes/second.md']
+      let callback = 0
+      w.isTauri = true
+      w.calls = []
+      w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
+      w.__TAURI_INTERNALS__ = {
+        metadata: {
+          currentWindow: { label: 'main' },
+          currentWebview: { label: 'main' },
+        },
+        transformCallback: () => ++callback,
+        invoke: async (command: string, args: any) => {
+          if (command === 'pick_folder')
+            return {
+              id: 7,
+              name: 'library',
+              dirs: [...dirs],
+              paths: [...files],
+            }
+          if (command === 'read_entry') {
+            w.read = files[args.index]
+            return { id: 1, canOverwrite: true, bytes: [] }
+          }
+          if (command !== 'create_entry') return 1
+          w.calls.push(args)
+          const list = args.directory ? dirs : files
+          const parent = dirs[args.parent]
+          const name = args.name + (args.directory ? '' : '.md')
+          const path = parent ? parent + '/' + name : name
+          if (list.includes(path)) throw name + ' already exists.'
+          return { index: list.push(path) - 1, path }
+        },
+      }
+    })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Open folder' }).click()
+  })
+  test('a note in a new nested folder opens empty and focused', async ({
+    page,
+  }) => {
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true })
+    await page.locator('summary', { hasText: 'empty' }).hover()
+    await button('New folder in empty').click()
+    await expect(page.getByLabel('Folder name')).toBeFocused()
+    await page.keyboard.type('deep')
+    await page.keyboard.press('Enter')
+    await page.locator('summary', { hasText: 'deep' }).hover()
+    await button('New file in empty/deep').click()
+    await page.keyboard.type('idea')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.tabs')).toContainText('idea.md')
+    await expect(page.locator('.cm-content')).toHaveText('')
+    await expect(page.locator('.cm-content')).toBeFocused()
+    await expect(page.getByTitle('empty/deep/idea.md')).toBeVisible()
+    await expect(page.getByLabel('File name')).toHaveCount(0)
+    expect(await page.evaluate(() => (window as any).read)).toBe(
+      'empty/deep/idea.md',
+    )
+    // The renderer sends positions and a single name, never a path.
+    expect(await page.evaluate(() => (window as any).calls)).toEqual([
+      { folder: 7, parent: 1, name: 'deep', directory: true },
+      { folder: 7, parent: 3, name: 'idea', directory: false },
+    ])
+  })
+  test('a refusal keeps the typed name and the open document', async ({
+    page,
+  }) => {
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true })
+    await button('New document').click()
+    await page.keyboard.type('draft')
+    await button('New file').click()
+    await page.keyboard.type('first')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('status')).toContainText(
+      'first.md already exists.',
+    )
+    await expect(page.getByLabel('File name')).toHaveValue('first')
+    await expect(page.locator('.cm-content')).toHaveText('draft')
+    await expect(page.locator('.tabs')).not.toContainText('first.md')
+    // The kept name can be corrected and sent again.
+    await page.getByLabel('File name').press('End')
+    await page.keyboard.type('-2')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.tabs')).toContainText('first-2.md')
+    await page.locator('.tabs').getByText('Untitled-1.md').click()
+    await expect(page.locator('.cm-content')).toHaveText('draft')
+  })
+  test('Escape and blur cancel creation', async ({ page }) => {
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true })
+    for (const [tool, label] of [
+      ['New file', 'File name'],
+      ['New folder', 'Folder name'],
+    ])
+      for (const cancel of [
+        () => page.keyboard.press('Escape'),
+        () => page.locator('.cm-content').click(),
+      ]) {
+        await button(tool).click()
+        await page.keyboard.type('gone')
+        await expect(page.getByLabel(label)).toHaveValue('gone')
+        await cancel()
+        await expect(page.getByLabel(label)).toHaveCount(0)
+      }
+    await expect(page.locator('.cm-content')).not.toContainText('gone')
+    expect(await page.evaluate(() => (window as any).calls)).toEqual([])
+  })
+})
 test('offline math, live code and isolated diagrams', async ({ page }) => {
   const requests: string[] = []
   page.on('request', (req) => {

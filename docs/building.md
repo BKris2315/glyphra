@@ -76,7 +76,7 @@ The [manual installer workflow](../.github/workflows/installers.yml) defines sep
 ```sh
 npm test
 npm run build
-cargo test --locked --release --lib --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
+cargo test --locked --release --lib --test workspace --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
 npx playwright install chromium
 npm run e2e
 ```

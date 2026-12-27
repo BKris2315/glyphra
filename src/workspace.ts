@@ -10,7 +10,18 @@ export type Entry = {
     canOverwrite?: boolean
   }>
 }
-export type Folder = { name: string; entries: Map<string, Entry> }
+export type Folder = {
+  name: string
+  entries: Map<string, Entry>
+  // Relative paths, with '' for the root. Shared by every view of this folder.
+  dirs: string[]
+  // Missing where the platform only provides copies. Resolves to the new note.
+  create?: (
+    parent: string,
+    name: string,
+    directory: boolean,
+  ) => Promise<Entry | undefined>
+}
 export type Location = { folder: Folder; entry: Entry }
 export const isNote = (path: string) => /\.(md|markdown)$/i.test(path)
 
@@ -19,28 +30,45 @@ export async function chooseFolder(): Promise<Folder | undefined> {
   if (native) {
     const folder = await invoke<{
       name: string
+      dirs: string[]
       paths: string[]
       id: number
     } | null>('pick_folder')
     if (!folder) return
-    folder.paths.forEach((path, index) =>
-      entries.set(path, {
+    const { dirs, id } = folder
+    function add(path: string, index: number) {
+      const entry: Entry = {
         path,
         read: async () => {
           const result = await invoke<{
             id: number
             bytes: number[]
             canOverwrite: boolean
-          }>('read_entry', { folder: folder.id, index })
+          }>('read_entry', { folder: id, index })
           return {
             nativeId: result.id,
             canOverwrite: result.canOverwrite,
             bytes: new Uint8Array(result.bytes).buffer,
           }
         },
-      }),
-    )
-    return { name: folder.name, entries }
+      }
+      entries.set(path, entry)
+      return entry
+    }
+    folder.paths.forEach(add)
+    return {
+      name: folder.name,
+      entries,
+      dirs,
+      async create(parent, name, directory) {
+        const made = await invoke<{ index: number; path: string }>(
+          'create_entry',
+          { folder: id, parent: dirs.indexOf(parent), name, directory },
+        )
+        if (!directory) return add(made.path, made.index)
+        dirs[made.index] = made.path
+      },
+    }
   }
   const input = document.createElement('input')
   input.type = 'file'
@@ -64,7 +92,7 @@ export async function chooseFolder(): Promise<Folder | undefined> {
         read: async () => ({ bytes: await file.arrayBuffer() }),
       })
   }
-  return { name: files[0].webkitRelativePath.split('/')[0], entries }
+  return { name: files[0].webkitRelativePath.split('/')[0], entries, dirs: [] }
 }
 
 export async function readNote(entry: Entry) {
