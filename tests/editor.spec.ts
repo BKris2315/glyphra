@@ -166,6 +166,10 @@ test.describe('native folder creation', () => {
       let callback = 0
       w.isTauri = true
       w.calls = []
+      w.extend = (more: { dirs?: string[]; files?: string[] }) => {
+        dirs.push(...(more.dirs ?? []))
+        files.push(...(more.files ?? []))
+      }
       w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
       w.__TAURI_INTERNALS__ = {
         metadata: {
@@ -270,6 +274,101 @@ test.describe('native folder creation', () => {
       }
     await expect(page.locator('.cm-content')).not.toContainText('gone')
     expect(await page.evaluate(() => (window as any).calls)).toEqual([])
+  })
+  test('a long folder scrolls alone and keeps every menu in place', async ({
+    page,
+  }) => {
+    await page.evaluate(() =>
+      (window as any).extend({
+        dirs: Array.from({ length: 70 }, (_, i) => 'folder ' + i),
+      }),
+    )
+    const newFile = page.getByRole('button', { name: 'New file', exact: true })
+    const body = page.locator('.explorer .group-body')
+    const fixed = [
+      page.locator('.library-switch'),
+      page.locator('.pick-folder'),
+      page.getByLabel('Filter notes'),
+      page.locator('.explorer .group-head'),
+      newFile,
+      page.locator('.tags .group-title'),
+    ]
+    const boxes = () => Promise.all(fixed.map((item) => item.boundingBox()))
+    for (const [width, height] of [
+      [1120, 780],
+      [1000, 420],
+    ]) {
+      await page.setViewportSize({ width, height })
+      // Opening the folder again also starts from the top.
+      await page.getByRole('button', { name: 'Open folder' }).click()
+      await expect(page.locator('.explorer summary')).toHaveCount(72)
+      await body.evaluate((e) => e.scrollTo(0, 0))
+      const before = await boxes()
+      await body.hover()
+      await page.mouse.wheel(0, 100000)
+      await expect(page.locator('.explorer .tree-row').last()).toBeInViewport({
+        ratio: 0.99,
+      })
+      expect(await body.evaluate((e) => e.scrollTop)).toBeGreaterThan(0)
+      expect(await boxes()).toEqual(before)
+      for (const item of fixed)
+        await expect(item).toBeInViewport({ ratio: 0.99 })
+      expect(before[0]!.height).toBeGreaterThanOrEqual(36)
+      expect(
+        await page
+          .locator('.library')
+          .evaluate((e) => e.scrollHeight - e.clientHeight),
+      ).toBeLessThanOrEqual(0)
+      await newFile.click()
+      await expect(page.getByLabel('File name')).toBeFocused()
+      await expect(page.getByLabel('File name')).toBeInViewport({ ratio: 0.99 })
+      expect(await boxes()).toEqual(before)
+      await page.keyboard.press('Escape')
+    }
+  })
+  test('the tree sorts naturally and remembers expanded folders', async ({
+    page,
+  }) => {
+    await page.evaluate(() =>
+      (window as any).extend({
+        dirs: ['note 10', 'note 2'],
+        files: ['note 10.md', 'note 2.md', 'note 2/inner.md'],
+      }),
+    )
+    await page.getByRole('button', { name: 'Open folder' }).click()
+    const numbered = page.locator('.explorer .tree-row', {
+      hasText: /^note \d/,
+    })
+    await expect(numbered).toHaveText([
+      'note 2',
+      'note 10',
+      'note 2.md',
+      'note 10.md',
+    ])
+    const notes = page.locator('summary[title="notes"]')
+    const second = page.getByTitle('notes/second.md')
+    const inner = page.getByTitle('note 2/inner.md')
+    for (const toggle of [() => notes.click(), () => notes.press('Enter')]) {
+      await expect(second).toHaveCount(0)
+      await toggle()
+      await expect(second).toBeVisible()
+      await toggle()
+    }
+    await expect(second).toHaveCount(0)
+    await notes.click()
+    // A filter shows every match without changing what was expanded.
+    await page.getByLabel('Filter notes').fill('inner')
+    await expect(inner).toBeVisible()
+    await expect(second).toHaveCount(0)
+    await page.getByLabel('Filter notes').fill('')
+    await expect(second).toBeVisible()
+    await expect(inner).toHaveCount(0)
+    const title = page.locator('.explorer .group-title')
+    await title.click()
+    await expect(page.locator('.explorer .tree-row')).toHaveCount(0)
+    await page.getByRole('button', { name: 'New file', exact: true }).click()
+    await expect(title).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByLabel('File name')).toBeFocused()
   })
 })
 test('offline math, live code and isolated diagrams', async ({ page }) => {

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added New file and New folder to the desktop folder tree, for the root and every subfolder. Creation never replaces an existing item. The tree now lists folders without Markdown files too.
+- Kept the library tabs, folder button and note filter in place while a long folder scrolls. Open notes sits above the folder and Tags stays at the bottom. The tree uses compact rows with chevrons, indent guides and natural name order.
 - Added user, build and contribution guides, a Markdown example, project screenshots, fair-use guidance and direct dependency license notices.
 
 ## 0.3.0

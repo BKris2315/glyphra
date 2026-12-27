@@ -511,19 +511,6 @@ function App() {
                   onChange={(e) => filter(e.target.value)}
                 />
               </div>
-              {folder && (
-                <Group title={folder.name}>
-                  <Tree
-                    folder={folder}
-                    active={doc.location?.entry}
-                    query={query}
-                    open={(entry) => openEntry(folder, entry)}
-                    create={(parent, name, directory) =>
-                      createEntry(folder, parent, name, directory)
-                    }
-                  />
-                </Group>
-              )}
               <Group title="Open notes" count={tabs.length}>
                 {tabs
                   .filter(
@@ -547,8 +534,18 @@ function App() {
                     </button>
                   ))}
               </Group>
-              <div className="space" />
-              <Group title="Tags" count={tags.size}>
+              {folder && (
+                <Tree
+                  folder={folder}
+                  active={doc.location?.entry}
+                  query={query}
+                  open={(entry) => openEntry(folder, entry)}
+                  create={(parent, name, directory) =>
+                    createEntry(folder, parent, name, directory)
+                  }
+                />
+              )}
+              <Group className="tags" title="Tags" count={tags.size}>
                 {tag && (
                   <button onClick={() => filterTag('')}>
                     <X />

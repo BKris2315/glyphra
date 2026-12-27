@@ -1,10 +1,11 @@
-import { FilePlus2, FileText, FolderPlus } from 'lucide-react'
+import { ChevronRight, FilePlus2, FileText, FolderPlus } from 'lucide-react'
 import { type Folder, type Entry, isNote } from './workspace'
-import { Tool } from './controls'
-import { useMemo, useRef, useState } from 'react'
+import { Group, Tool } from './controls'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 type Branch = { children: Map<string, Branch>; notes: Entry[] }
 const branch = (): Branch => ({ children: new Map(), notes: [] })
+const order = new Intl.Collator(undefined, { numeric: true })
 
 function NameInput({
   directory,
@@ -63,6 +64,20 @@ export function Tree({
   active?: Entry
 }) {
   const [draft, setDraft] = useState<{ parent: string; directory: boolean }>()
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+  // Creating an item keeps the same index, so only another folder starts over.
+  useLayoutEffect(() => {
+    setOpened(new Set())
+    setDraft(undefined)
+  }, [folder.entries])
+  function expand(path: string, on: boolean) {
+    setOpened((old) => {
+      const next = new Set(old)
+      if (on) next.add(path)
+      else next.delete(path)
+      return next
+    })
+  }
   const root = useMemo(() => {
     const root = branch()
     function descend(names: string[]) {
@@ -74,12 +89,8 @@ export function Tree({
       return current
     }
     if (!query)
-      for (const dir of [...folder.dirs].sort())
-        if (dir) descend(dir.split('/'))
-    const entries = [...folder.entries.values()].sort((a, b) =>
-      a.path < b.path ? -1 : 1,
-    )
-    for (const entry of entries) {
+      for (const dir of folder.dirs) if (dir) descend(dir.split('/'))
+    for (const entry of folder.entries.values()) {
       if (
         !isNote(entry.path) ||
         !entry.path.toLowerCase().includes(query.toLowerCase())
@@ -108,60 +119,82 @@ export function Tree({
       </>
     )
   }
-  function items(tree: Branch, path = ''): React.ReactNode {
+  function items(tree: Branch, path = '', depth = 0): React.ReactNode {
+    const indent = { '--depth': depth } as React.CSSProperties
     return (
       <>
         {draft?.parent === path && (
-          <NameInput
-            directory={draft.directory}
-            submit={(name) => create(path, name, draft.directory)}
-            close={() => setDraft(undefined)}
-          />
+          <div className="tree-row" style={indent}>
+            <NameInput
+              directory={draft.directory}
+              submit={(name) => create(path, name, draft.directory)}
+              close={() => setDraft(undefined)}
+            />
+          </div>
         )}
-        {Array.from(tree.children, ([name, child]) => {
-          const inner = path ? path + '/' + name : name
-          return (
-            <details key={name} open={query ? true : undefined}>
-              <summary>
-                {name}
-                {folder.create && (
-                  <span
-                    className="tree-tools"
-                    onClick={(e) => {
-                      e.preventDefault()
-                      e.currentTarget.closest('details')!.open = true
-                    }}
-                  >
-                    {tools(inner)}
-                  </span>
-                )}
-              </summary>
-              {items(child, inner)}
-            </details>
-          )
-        })}
-        {tree.notes.map((entry) => (
-          <button
-            key={entry.path}
-            className="file"
-            title={entry.path}
-            aria-pressed={entry === active}
-            onClick={() => open(entry)}
-          >
-            <FileText />
-            <span>{entry.path.split('/').pop()}</span>
-          </button>
-        ))}
+        {Array.from(tree.children)
+          .sort(([a], [b]) => order.compare(a, b))
+          .map(([name, child]) => {
+            const inner = path ? path + '/' + name : name
+            const expanded = !!query || opened.has(inner)
+            return (
+              <details key={name} open={expanded} style={indent}>
+                <summary
+                  className="tree-row"
+                  title={inner}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    if (!query) expand(inner, !expanded)
+                  }}
+                >
+                  <ChevronRight />
+                  <span>{name}</span>
+                  {folder.create && (
+                    <div
+                      className="tree-tools"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        expand(inner, true)
+                      }}
+                    >
+                      {tools(inner)}
+                    </div>
+                  )}
+                </summary>
+                {expanded && items(child, inner, depth + 1)}
+              </details>
+            )
+          })}
+        {tree.notes
+          .map((entry) => ({ entry, name: entry.path.split('/').pop()! }))
+          .sort((a, b) => order.compare(a.name, b.name))
+          .map(({ entry, name }) => (
+            <button
+              key={entry.path}
+              className="file tree-row"
+              style={indent}
+              title={entry.path}
+              aria-pressed={entry === active}
+              onClick={() => open(entry)}
+            >
+              <FileText />
+              <span>{name}</span>
+            </button>
+          ))}
       </>
     )
   }
   return (
-    <>
-      {folder.create && <div className="row">{tools('')}</div>}
+    <Group
+      className="explorer"
+      title={folder.name}
+      actions={folder.create && tools('')}
+    >
       {items(root)}
       {!root.children.size && !root.notes.length && (
         <p>No matching Markdown files.</p>
       )}
-    </>
+    </Group>
   )
 }

@@ -175,8 +175,20 @@ form input::placeholder {
   border-top: 1px solid var(--edge);
   padding: 4px 9px;
 }
+.group-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.group-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-actions {
+  display: flex;
+}
 .group-title {
-  width: 100%;
+  flex: 1;
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 1.4px;
@@ -634,18 +646,92 @@ article {
   margin: 8px 10px 0;
   color: var(--accent);
 }
+/* The tabs, folder button and filter stay put. Each section scrolls itself. */
+.library > * {
+  flex: none;
+}
+.library > .group {
+  flex: 0 1 auto;
+  min-height: 39px;
+  max-height: 30%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.library > .library-switch + .group,
+.library > .explorer {
+  max-height: none;
+}
+.library > .explorer[data-expanded='true'] {
+  flex: 1 1 0;
+  min-height: 84px;
+}
+.library > .tags {
+  margin-top: auto;
+}
+.library .group-body {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.explorer {
+  padding-inline: 0;
+}
+.explorer .group-head {
+  padding-inline: 9px 4px;
+}
+.tree-row {
+  --indent: calc(8px + 12px * var(--depth));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 1px 8px 1px var(--indent);
+  border-radius: 0;
+}
+.library details {
+  position: relative;
+}
+.library details[open]::before {
+  content: '';
+  position: absolute;
+  inset: 24px auto 0 calc(16px + 12px * var(--depth));
+  border-left: 1px solid var(--edge);
+  pointer-events: none;
+  z-index: 1;
+}
 .library summary {
   cursor: pointer;
-  padding: 6px 4px;
-  overflow-wrap: anywhere;
   position: relative;
+  list-style: none;
+}
+.library summary::-webkit-details-marker {
+  display: none;
+}
+.library summary:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.library summary > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library details[open] > summary > svg {
+  transform: rotate(90deg);
 }
 .tree-tools {
   position: absolute;
-  inset: 0 0 auto auto;
+  inset: 0 4px 0 auto;
   display: flex;
-  background: var(--rail);
+  background: var(--hover);
   opacity: 0;
+}
+.tree-tools button,
+.group-actions button {
+  min-height: 24px;
+  padding: 2px 5px;
 }
 .library summary:hover .tree-tools,
 .library summary:focus-visible .tree-tools,
@@ -653,20 +739,25 @@ article {
   opacity: 1;
 }
 @media (hover: none) {
+  .tree-row {
+    min-height: 36px;
+  }
+  .library details[open]::before {
+    top: 36px;
+  }
   .tree-tools {
+    background: none;
     opacity: 1;
   }
 }
 .new-entry {
   display: flex;
-  margin: 3px 4px;
+  flex: 1;
+  min-width: 0;
 }
-.library details {
-  padding-left: 10px;
-}
-.library .group-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.new-entry input {
+  min-height: 24px;
+  padding-block: 1px;
 }
 article button.link {
   display: inline;

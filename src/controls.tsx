@@ -46,25 +46,36 @@ export function Group({
   title,
   count,
   children,
+  actions,
+  className = '',
   initial = true,
 }: {
   title: string
   count?: number
+  actions?: ReactNode
+  className?: string
   children: ReactNode
   initial?: boolean
 }) {
   const [expanded, toggle] = useState(initial)
   return (
-    <div className="group">
-      <button
-        className="group-title"
-        aria-expanded={expanded}
-        onClick={() => toggle(!expanded)}
-      >
-        <ChevronDown />
-        {title}
-        {count !== undefined && <small>{count}</small>}
-      </button>
+    <div className={'group ' + className} data-expanded={expanded}>
+      <div className="group-head">
+        <button
+          className="group-title"
+          aria-expanded={expanded}
+          onClick={() => toggle(!expanded)}
+        >
+          <ChevronDown />
+          <span>{title}</span>
+          {count !== undefined && <small>{count}</small>}
+        </button>
+        {actions && (
+          <div className="group-actions" onClick={() => toggle(true)}>
+            {actions}
+          </div>
+        )}
+      </div>
       {expanded && <div className="group-body">{children}</div>}
     </div>
   )
